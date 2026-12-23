@@ -73,6 +73,7 @@ type legacyHourlyP95Aggregator struct {
 	partitionKey string
 	bucket       time.Time
 	groups       map[string]*legacyP95Group
+	pending      []metricstore.Point
 }
 
 // LegacyMonitoringMigrationRequired reports whether startup must enter the
@@ -291,7 +292,7 @@ func migrateLegacyRecordTables(ctx context.Context, s *metricstore.Store, db *go
 		if err != nil {
 			return 0, err
 		}
-		parts = append(parts, projection)
+		parts = append(parts, fmt.Sprintf("SELECT src.*, %t AS long_term FROM (%s) src", table == "records_long_term", projection))
 	}
 	query := strings.Join(parts, " UNION ALL ") + " ORDER BY client ASC, time ASC"
 	rows, err := db.Raw(query).Rows()
@@ -300,10 +301,10 @@ func migrateLegacyRecordTables(ctx context.Context, s *metricstore.Store, db *go
 	}
 	defer rows.Close()
 
-	logger.Infof("migration", "[legacy-migration] aggregating %d rows from %s into 1h P95 points", total, strings.Join(existing, ","))
-	migrated, err := migrateLegacyStream(ctx, db, s, rows, "records", func() *models.Record { return &models.Record{} }, func(value models.Record) []metricstore.Point {
-		return recordToPoints(value)
-	}, progress)
+	logger.Infof("migration", "[legacy-migration] aggregating %d rows from %s into hourly gauges and traffic totals", total, strings.Join(existing, ","))
+	// Keep raw and long-term traffic from counting the same fifteen-minute slot twice.
+	var slots trafficSlots
+	migrated, err := migrateLegacyStream(ctx, db, s, rows, "records", func() *legacySample { return &legacySample{} }, slots.add, slots.finish, progress)
 	if err != nil {
 		return migrated, fmt.Errorf("aggregate legacy record tables: %w", err)
 	}
@@ -332,7 +333,7 @@ func migrateLegacyGPURecordTable(ctx context.Context, s *metricstore.Store, db *
 	logger.Infof("migration", "[legacy-migration] aggregating %d rows from %s into 1h P95 points", total, table)
 	migrated, err := migrateLegacyStream(ctx, db, s, rows, table, func() *models.GPURecord { return &models.GPURecord{} }, func(value models.GPURecord) []metricstore.Point {
 		return gpuRecordToPoints(value)
-	}, progress)
+	}, nil, progress)
 	if err != nil {
 		return migrated, fmt.Errorf("aggregate legacy %s: %w", table, err)
 	}
@@ -361,7 +362,7 @@ func migrateLegacyPingRecordTable(ctx context.Context, s *metricstore.Store, db 
 	logger.Infof("migration", "[legacy-migration] aggregating %d rows from %s into 1h P95 points", total, table)
 	migrated, err := migrateLegacyStream(ctx, db, s, rows, table, func() *models.PingRecord { return &models.PingRecord{} }, func(value models.PingRecord) []metricstore.Point {
 		return pingRecordToPoints(value)
-	}, progress)
+	}, nil, progress)
 	if err != nil {
 		return migrated, fmt.Errorf("aggregate legacy %s: %w", table, err)
 	}
@@ -369,7 +370,7 @@ func migrateLegacyPingRecordTable(ctx context.Context, s *metricstore.Store, db 
 	return migrated, nil
 }
 
-func migrateLegacyStream[T any](ctx context.Context, db *gorm.DB, s *metricstore.Store, rows *sql.Rows, table string, newValue func() *T, toPoints func(T) []metricstore.Point, progress legacyBatchProgress) (int64, error) {
+func migrateLegacyStream[T any](ctx context.Context, db *gorm.DB, s *metricstore.Store, rows *sql.Rows, table string, newValue func() *T, toPoints func(T) []metricstore.Point, finish func() []metricstore.Point, progress legacyBatchProgress) (int64, error) {
 	aggregator := &legacyHourlyP95Aggregator{store: s}
 	var migrated, batchRows, batchPoints int64
 	emit := func(force bool) {
@@ -402,6 +403,13 @@ func migrateLegacyStream[T any](ctx context.Context, db *gorm.DB, s *metricstore
 	}
 	if err := rows.Err(); err != nil {
 		return migrated, err
+	}
+	if finish != nil {
+		n, err := aggregator.Add(ctx, finish())
+		if err != nil {
+			return migrated, err
+		}
+		batchPoints += n
 	}
 	written, err := aggregator.Flush(ctx)
 	if err != nil {
@@ -454,7 +462,7 @@ func (a *legacyHourlyP95Aggregator) Add(ctx context.Context, points []metricstor
 			if partition == a.partitionKey && bucket.Before(a.bucket) {
 				return written, fmt.Errorf("legacy points are not ordered within series: %s before %s", bucket, a.bucket)
 			}
-			n, err := a.Flush(ctx)
+			n, err := a.flushBucket(ctx, false)
 			written += n
 			if err != nil {
 				return written, err
@@ -480,6 +488,11 @@ func (a *legacyHourlyP95Aggregator) Add(ctx context.Context, points []metricstor
 }
 
 func (a *legacyHourlyP95Aggregator) Flush(ctx context.Context) (int64, error) {
+	return a.flushBucket(ctx, true)
+}
+
+// Submit complete buckets in bounded batches instead of one transaction per hour per client.
+func (a *legacyHourlyP95Aggregator) flushBucket(ctx context.Context, final bool) (int64, error) {
 	if len(a.groups) == 0 {
 		return 0, nil
 	}
@@ -495,12 +508,16 @@ func (a *legacyHourlyP95Aggregator) Flush(ctx context.Context) (int64, error) {
 			MetricName: group.metricName,
 			EntityID:   group.entityID,
 			Timestamp:  a.bucket,
-			Value:      legacyP95(group.values),
+			Value:      legacyHourValue(group.metricName, group.values),
 			Tags:       group.tags,
 		})
 	}
-	if err := a.store.ReplaceRollupPoints(ctx, legacyMonitoringInterval, points); err != nil {
-		return 0, err
+	a.pending = append(a.pending, points...)
+	if final || len(a.pending) >= 1024 {
+		if err := a.store.ReplaceRollupPoints(ctx, legacyMonitoringInterval, a.pending); err != nil {
+			return 0, err
+		}
+		a.pending = a.pending[:0]
 	}
 	a.partitionKey = ""
 	a.bucket = time.Time{}

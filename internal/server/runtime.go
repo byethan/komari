@@ -48,6 +48,12 @@ func (a *App) StartBackground() error {
 	if err := notifier.RestoreTrafficAlerts(); err != nil {
 		logger.Errorf("notifier", "restore traffic alerts: %v", err)
 	}
+	if os.Getenv("KOMARI_LEGACY_NOTIFY") == "1" {
+		if err := notifier.RegisterLegacyRules(); err != nil {
+			scheduler.StopAll()
+			return fmt.Errorf("register legacy notifications: %w", err)
+		}
+	}
 	registerScheduledWork()
 	a.addCleanup("scheduler", func(context.Context) error {
 		scheduler.StopAll()

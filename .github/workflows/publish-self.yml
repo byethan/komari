@@ -3,25 +3,19 @@ name: Publish self-hosted Komari image
 on:
   workflow_dispatch:
     inputs:
-      server_ref:
-        description: Komari server tag or commit to build
-        required: true
-        default: "1.7.0"
-        type: string
       frontend_ref:
-        description: komari-monitor/komari-web tag or commit to embed
+        description: komari-monitor/komari-web full commit SHA (1.7.0)
         required: true
-        default: "1.7.0"
+        default: "fe1aeea8c517abcfba3fa4a968f777b7e2cc1ac8"
         type: string
       image_tag:
         description: GHCR image tag to publish
         required: true
-        default: "1.7.0-byethan.1"
+        default: "1.7.0-byethan.2"
         type: string
 
 permissions:
   contents: read
-  packages: write
 
 concurrency:
   group: publish-self-${{ github.ref }}-${{ inputs.image_tag }}
@@ -35,15 +29,27 @@ env:
 
 jobs:
   build-binaries:
+    if: github.ref == 'refs/heads/main'
     name: Build Linux binaries
     runs-on: ubuntu-24.04
 
     steps:
+      - name: Validate build inputs
+        env:
+          FRONTEND_REF: ${{ inputs.frontend_ref }}
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          [[ "$FRONTEND_REF" =~ ^[a-f0-9]{40}$ ]] || exit 1
+          if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
+            echo "Invalid Docker image tag: $IMAGE_TAG" >&2
+            exit 1
+          fi
+
       - name: Check out selected server source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: ${{ github.repository }}
-          ref: ${{ inputs.server_ref }}
+          ref: ${{ github.sha }}
           path: server
           fetch-depth: 1
           persist-credentials: false
@@ -100,8 +106,8 @@ jobs:
         run: |
           set -euxo pipefail
           go mod verify
-          go test ./...
-          go vet ./...
+          go test -tags "nomsgpack sqlite_omit_load_extension" ./...
+          go vet -tags "nomsgpack sqlite_omit_load_extension" ./...
 
       - name: Install verified Zig toolchain
         run: |
@@ -126,10 +132,10 @@ jobs:
           ldflags="-s -w -X github.com/komari-monitor/komari/utils.CurrentVersion=${VERSION} -X github.com/komari-monitor/komari/utils.VersionHash=${version_hash}"
 
           GOOS=linux GOARCH=amd64 CC="zig cc -target x86_64-linux-musl" \
-            go build -trimpath -ldflags="$ldflags" -o komari-linux-amd64 .
+            go build -trimpath -tags "nomsgpack sqlite_omit_load_extension" -ldflags="$ldflags" -o komari-linux-amd64 .
 
           GOOS=linux GOARCH=arm64 CC="zig cc -target aarch64-linux-musl" \
-            go build -trimpath -ldflags="$ldflags" -o komari-linux-arm64 .
+            go build -trimpath -tags "nomsgpack sqlite_omit_load_extension" -ldflags="$ldflags" -o komari-linux-arm64 .
 
           file komari-linux-amd64 komari-linux-arm64
 
@@ -144,25 +150,19 @@ jobs:
           retention-days: 1
 
   publish-image:
+    permissions:
+      contents: read
+      packages: write
     name: Publish multi-architecture image
     needs: build-binaries
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Validate image tag
-        env:
-          IMAGE_TAG: ${{ inputs.image_tag }}
-        run: |
-          if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
-            echo "Invalid Docker image tag: $IMAGE_TAG" >&2
-            exit 1
-          fi
-
       - name: Check out selected server source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           repository: ${{ github.repository }}
-          ref: ${{ inputs.server_ref }}
+          ref: ${{ github.sha }}
           path: server
           fetch-depth: 1
           persist-credentials: false
@@ -183,6 +183,25 @@ jobs:
           test -s server/komari-linux-amd64
           test -s server/komari-linux-arm64
           test -f server/Dockerfile
+
+      - name: Smoke test the unprivileged image
+        working-directory: server
+        run: |
+          set -euo pipefail
+          docker build -t komari-smoke .
+          id=$(docker run -d --network none --read-only --cap-drop ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp --tmpfs /app/cache:uid=65532,gid=65532 --tmpfs /app/data:uid=65532,gid=65532 komari-smoke)
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          test "$(docker exec "$id" id -u)" = 65532
+          for i in {1..30}; do
+            if docker exec "$id" curl -fsSL -o /dev/null http://127.0.0.1:25774/; then
+              docker exec "$id" test -s /app/cache/dist/index.html
+              docker exec "$id" test -s /app/data/komari.db
+              exit 0
+            fi
+            sleep 1
+          done
+          exit 1
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130
@@ -207,6 +226,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ inputs.image_tag }}
           labels: |
+            io.komari.frontend.revision=${{ inputs.frontend_ref }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ inputs.image_tag }}
             org.opencontainers.image.revision=${{ steps.source.outputs.sha }}
