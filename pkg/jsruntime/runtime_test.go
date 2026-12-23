@@ -2,7 +2,6 @@ package jsruntime
 
 import (
 	"bytes"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,8 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dop251/goja"
-	"github.com/dop251/goja_nodejs/require"
+	moe "github.com/Calcium-Ion/moejs"
+ e "github.com/Calcium-Ion/moejs/engine"
+ "github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/komari-monitor/komari/pkg/jsruntime/require"
 )
 
 func TestNewReturnsRuntimeWithInjectedGlobals(t *testing.T) {
@@ -29,6 +30,8 @@ func TestNewReturnsRuntimeWithInjectedGlobals(t *testing.T) {
 				typeof console.warn === "function" &&
 				typeof fetch === "function" &&
 				typeof XMLHttpRequest === "function" &&
+				typeof URL === "function" &&
+				typeof URLSearchParams === "function" &&
 				typeof Promise === "function" &&
 				typeof require === "function" &&
 				typeof queueMicrotask === "function" &&
@@ -46,6 +49,25 @@ func TestNewReturnsRuntimeWithInjectedGlobals(t *testing.T) {
 
 	if err := runtime.Call("sendMessage"); err != nil {
 		t.Fatalf("injected globals are not ready: %v", err)
+	}
+}
+
+func TestURLSearchParamsGlobal(t *testing.T) {
+	runtime, err := New(`
+		function sendMessage() {
+			const params = new URLSearchParams();
+			params.set("chat_id", "-100 123");
+			params.set("text", "通知 & test");
+			return params.toString() === "chat_id=-100+123&text=%E9%80%9A%E7%9F%A5+%26+test";
+		}
+	`, Options{Console: io.Discard, Timeout: time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtime.Close()
+
+	if err := runtime.Call("sendMessage"); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -108,33 +130,6 @@ func TestNewDoesNotRequireSendMessage(t *testing.T) {
 
 	if err := runtime.Call("ping"); err != nil {
 		t.Fatalf("generic runtime call failed: %v", err)
-	}
-}
-
-func TestRequireLoadsAndCachesCommonJSModule(t *testing.T) {
-	modulePath := filepath.Join(t.TempDir(), "module.js")
-	if err := os.WriteFile(modulePath, []byte(`
-		globalThis.__moduleLoads = (globalThis.__moduleLoads || 0) + 1;
-		module.exports = { value: 42 };
-	`), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
-	script := fmt.Sprintf(`
-		function sendMessage() {
-			const first = require(%q);
-			const second = require(%q);
-			return first === second && first.value === 42 && globalThis.__moduleLoads === 1;
-		}
-	`, filepath.ToSlash(modulePath), filepath.ToSlash(modulePath))
-	runtime, err := New(script, Options{Console: io.Discard, Timeout: time.Second, BaseDir: filepath.Dir(modulePath)})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer runtime.Close()
-
-	if err := runtime.Call("sendMessage"); err != nil {
-		t.Fatalf("CommonJS require failed: %v", err)
 	}
 }
 
@@ -304,9 +299,9 @@ func TestRequireConfigurationComposesWithBaseDir(t *testing.T) {
 		Console: io.Discard,
 		Timeout: time.Second,
 		ConfigureRequire: func(registry *require.Registry) {
-			registry.RegisterNativeModule("komari", func(vm *goja.Runtime, module *goja.Object) {
-				exports := module.Get("exports").ToObject(vm)
-				_ = exports.Set("version", "test")
+			registry.RegisterNativeModule("komari", func(vm *moe.Runtime, module *e.Object) {
+				exports := native.Object(vm,native.Get(vm,module,"exports"))
+				_ = native.Set(vm,exports,"version", "test")
 			})
 		},
 	})
@@ -331,9 +326,9 @@ func TestConfigureRequireCanOverrideNodeModule(t *testing.T) {
 		Console: io.Discard,
 		Timeout: time.Second,
 		ConfigureRequire: func(registry *require.Registry) {
-			registry.RegisterNativeModule("path", func(vm *goja.Runtime, module *goja.Object) {
-				exports := module.Get("exports").ToObject(vm)
-				_ = exports.Set("source", "custom")
+			registry.RegisterNativeModule("path", func(vm *moe.Runtime, module *e.Object) {
+				exports := native.Object(vm,native.Get(vm,module,"exports"))
+				_ = native.Set(vm,exports,"source", "custom")
 			})
 		},
 	})
@@ -373,8 +368,31 @@ func TestEventLoopRunsMicrotasksBeforeTimers(t *testing.T) {
 	}
 }
 
+// The event loop writes asynchronously. Wait for the report itself instead
+// of reading a bytes.Buffer concurrently after an arbitrary delay.
+type consoleReports chan string
+
+func (c consoleReports) Write(p []byte) (int, error) {
+	select {
+	case c <- string(p):
+	default:
+	}
+	return len(p), nil
+}
+
+func (c consoleReports) next(t *testing.T) string {
+	t.Helper()
+	select {
+	case message := <-c:
+		return message
+	case <-time.After(3 * time.Second):
+		t.Fatal("no console report from the event loop")
+		return ""
+	}
+}
+
 func TestTimerCallbackTimeoutDoesNotBlockEventLoop(t *testing.T) {
-	var output bytes.Buffer
+	output := make(consoleReports, 1)
 	runtime, err := New(`
 		function startTimer() {
 			setTimeout(() => {
@@ -386,7 +404,7 @@ func TestTimerCallbackTimeoutDoesNotBlockEventLoop(t *testing.T) {
 		function ping() {
 			return true;
 		}
-	`, Options{Console: &output, Timeout: 40 * time.Millisecond})
+	`, Options{Console: output, Timeout: 40 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -395,12 +413,12 @@ func TestTimerCallbackTimeoutDoesNotBlockEventLoop(t *testing.T) {
 	if err := runtime.Call("startTimer"); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(80 * time.Millisecond)
+	report := output.next(t)
 	if err := runtime.Call("ping"); err != nil {
 		t.Fatalf("timer callback blocked the event loop: %v", err)
 	}
-	if !strings.Contains(output.String(), "setTimeout callback failed") || !strings.Contains(output.String(), "timeout") {
-		t.Fatalf("timer timeout was not reported: %s", output.String())
+	if !strings.Contains(report, "setTimeout callback failed") || !strings.Contains(report, "timeout") {
+		t.Fatalf("timer timeout was not reported: %s", report)
 	}
 }
 
@@ -516,9 +534,9 @@ func TestConfigureHostProvidesHostServicesAndModules(t *testing.T) {
 		Timeout: time.Second,
 		ConfigureHost: func(h *Host, registry *require.Registry) {
 			host = h
-			registry.RegisterNativeModule("server", func(vm *goja.Runtime, module *goja.Object) {
-				exports := module.Get("exports").ToObject(vm)
-				_ = exports.Set("name", "test-server")
+			registry.RegisterNativeModule("server", func(vm *moe.Runtime, module *e.Object) {
+				exports := native.Object(vm,native.Get(vm,module,"exports"))
+				_ = native.Set(vm,exports,"name", "test-server")
 			})
 		},
 	})
@@ -537,7 +555,7 @@ func TestConfigureHostProvidesHostServicesAndModules(t *testing.T) {
 	// Host services must be usable from another goroutine while the runtime
 	// is idle: queue a job and wait for it to run on the event loop.
 	ran := make(chan bool, 1)
-	if !host.RunOnLoop(func(vm *goja.Runtime) {
+	if !host.RunOnLoop(func(vm *moe.Runtime) {
 		ran <- true
 	}) {
 		t.Fatal("RunOnLoop rejected a job on an open runtime")

@@ -6,19 +6,22 @@ import (
 )
 
 const (
-	Version               = "2.0"
-	MethodAgentReport     = "agent.report"
-	MethodAgentBasicInfo  = "agent.basicInfo"
-	MethodAgentPingResult = "agent.pingResult"
-	MethodAgentTaskResult = "agent.taskResult"
-	MethodAgentExec       = "agent.exec"
-	MethodAgentPing       = "agent.ping"
-	MethodAgentMessage    = "agent.message"
-	MethodAgentEvent      = "agent.event"
-	MethodAgentTerminal   = "agent.terminal.request"
-	MethodAgentPull       = "agent.pull"
-	MethodAgentFile       = "agent.file"
-	MethodAgentFileResult = "agent.file.result"
+	Version                        = "2.0"
+	MethodAgentReport              = "agent.report"
+	MethodAgentBasicInfo           = "agent.basicInfo"
+	MethodAgentPingResult          = "agent.pingResult"
+	MethodAgentTaskResult          = "agent.taskResult"
+	MethodAgentExec                = "agent.exec"
+	MethodAgentPing                = "agent.ping"
+	MethodAgentMessage             = "agent.message"
+	MethodAgentEvent               = "agent.event"
+	MethodAgentTerminal            = "agent.terminal.request"
+	MethodAgentPull                = "agent.pull"
+	MethodAgentFile                = "agent.file"
+	MethodAgentFileResult          = "agent.file.result"
+	MethodAgentStartupConfig       = "agent.startupConfig"
+	MethodAgentStartupConfigResult = "agent.startupConfig.result"
+	MethodAgentSwitchVersion       = "agent.switchVersion"
 )
 
 type Request struct {
@@ -101,7 +104,7 @@ type GPUDeviceInfo struct {
 	MemoryTotal int64   `json:"memory_total"`
 	MemoryUsed  int64   `json:"memory_used"`
 	Utilization float64 `json:"utilization"`
-	Temperature int     `json:"temperature"`
+	Temperature float64 `json:"temperature"`
 }
 
 type RamReport struct {
@@ -179,7 +182,25 @@ type EventParams struct {
 }
 
 type TerminalRequestParams struct {
+	RequestID        string `json:"request_id"`
+	ShellIntegration *bool  `json:"shell_integration,omitempty"`
+	RetentionSeconds int    `json:"retention_seconds,omitempty"`
+}
+
+type StartupConfigParams struct {
 	RequestID string `json:"request_id"`
+}
+
+// Config contains every effective startup setting as a flat object, including
+// credentials. It must never be exposed through public node information.
+type StartupConfigResult struct {
+	RequestID string         `json:"request_id"`
+	Config    map[string]any `json:"config,omitempty"`
+	Error     string         `json:"error,omitempty"`
+}
+
+type SwitchVersionParams struct {
+	Version string `json:"version"`
 }
 
 // FileOperation is metadata-only. File contents travel through the dedicated

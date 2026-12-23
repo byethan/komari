@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/komari-monitor/komari/internal/ttlcache"
 	"github.com/komari-monitor/komari/utils"
 	"github.com/komari-monitor/komari/web/oauth/factory"
-	"github.com/patrickmn/go-cache"
 )
 
 func (g *Generic) GetName() string {
@@ -24,7 +24,7 @@ func (g *Generic) GetConfiguration() factory.Configuration {
 func (g *Generic) GetAuthorizationURL(redirectURI string) (string, string) {
 	state := utils.GenerateRandomString(16)
 
-	// 构建GitHub OAuth授权URL
+	// 构建 OAuth 授权URL
 	authURL := fmt.Sprintf(
 		"%s?client_id=%s&state=%s&scope=%s&redirect_uri=%s&response_type=code",
 		g.Addition.AuthURL,
@@ -33,24 +33,21 @@ func (g *Generic) GetAuthorizationURL(redirectURI string) (string, string) {
 		url.QueryEscape(g.Addition.Scope),
 		url.QueryEscape(redirectURI),
 	)
-	g.stateCache.Set(state, true, cache.DefaultExpiration)
+	g.stateCache.Set(state, true, ttlcache.DefaultExpiration)
 	return authURL, state
 }
 func (g *Generic) OnCallback(ctx *gin.Context, state string, query map[string]string, callbackURI string) (factory.OidcCallback, error) {
 	code := query["code"]
 
-	// 验证state防止CSRF攻击
+	// 验证state防止CSRF攻击（一次性消费）
 	if g.stateCache == nil {
 		return factory.OidcCallback{}, fmt.Errorf("state cache not initialized")
 	}
 	if _, ok := g.stateCache.Get(state); !ok {
 		return factory.OidcCallback{}, fmt.Errorf("invalid state")
 	}
-	if state == "" {
-		return factory.OidcCallback{}, fmt.Errorf("invalid state")
-	}
+	g.stateCache.Delete(state)
 
-	// 获取code
 	if code == "" {
 		return factory.OidcCallback{}, fmt.Errorf("no code provided")
 	}
@@ -106,7 +103,7 @@ func (g *Generic) OnCallback(ctx *gin.Context, state string, query map[string]st
 	return factory.OidcCallback{UserId: fmt.Sprintf("%v", userId)}, nil
 }
 func (g *Generic) Init() error {
-	g.stateCache = cache.New(time.Minute*5, time.Minute*10)
+	g.stateCache = ttlcache.New[string, bool](time.Minute * 5)
 	return nil
 }
 func (g *Generic) Destroy() error {

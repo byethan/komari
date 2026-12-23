@@ -2,11 +2,13 @@ package connection
 
 import (
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 )
@@ -131,6 +133,62 @@ func TestSafeConnInterceptorWired(t *testing.T) {
 	}
 }
 
+func TestSafeConnPingHandlerWritesPongThroughInterceptor(t *testing.T) {
+	pong := make(chan string, 1)
+	upgrader := websocket.Upgrader{}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer conn.Close()
+		conn.SetPongHandler(func(data string) error {
+			pong <- data
+			return nil
+		})
+		if err := conn.WriteControl(websocket.PingMessage, []byte("heartbeat"), time.Now().Add(time.Second)); err != nil {
+			return
+		}
+		for {
+			if _, _, err := conn.ReadMessage(); err != nil {
+				return
+			}
+		}
+	}))
+	defer server.Close()
+	sc := dialEcho(t, server)
+	defer sc.Close()
+	rec := &recordingInterceptor{}
+	sc.SetInterceptor(&ConnInfo{ID: sc.ID, Path: "/x"}, rec)
+	sc.SetPingHandler(func(data string) error {
+		return sc.WriteControl(websocket.PongMessage, []byte(data), time.Now().Add(time.Second))
+	})
+	if err := sc.SetReadDeadline(time.Now().Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	readDone := make(chan error, 1)
+	go func() {
+		_, _, err := sc.ReadMessage()
+		readDone <- err
+	}()
+
+	select {
+	case data := <-pong:
+		if data != "heartbeat" {
+			t.Fatalf("pong data = %q, want heartbeat", data)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("did not receive pong")
+	}
+	_, _, sends, _ := rec.calls()
+	if len(sends) != 1 || sends[0] != "heartbeat" {
+		t.Fatalf("interceptor sends = %v, want heartbeat pong", sends)
+	}
+
+	_ = sc.Close()
+	<-readDone
+}
+
 // TestSafeConnRewriteAndWriteJSON 验证帧改写（读侧）与 WriteJSON 走同一拦截通道。
 func TestSafeConnRewriteAndWriteJSON(t *testing.T) {
 	server := wsEchoServer(t)
@@ -230,6 +288,105 @@ func TestSafeConnNoInterceptorZeroCost(t *testing.T) {
 	_, data, err := sc.ReadMessage()
 	if err != nil || string(data) != "plain" {
 		t.Fatalf("read = %q err %v", data, err)
+	}
+}
+
+// TestSafeConnCloseDoesNotWaitForWriteLock 是半开连接自死锁的回归测试：
+// writeFrame 持有 sc.mu 且阻塞在内核写中（这里用直接持锁模拟）时，Close
+// 必须仍能立刻关闭底层 socket 打断阻塞写，而不是等锁把自己拖死。
+func TestSafeConnCloseDoesNotWaitForWriteLock(t *testing.T) {
+	server := wsEchoServer(t)
+	defer server.Close()
+	sc := dialEcho(t, server)
+
+	// 模拟一个卡在半开对端 write(2) 里的 writer：它持着 sc.mu 永不释放。
+	sc.mu.Lock()
+	closed := make(chan error, 1)
+	go func() { closed <- sc.Close() }()
+	select {
+	case <-closed:
+		// Close 立即返回，不等待写锁。
+	case <-time.After(time.Second):
+		sc.mu.Unlock()
+		t.Fatal("Close blocked behind the write mutex — half-open deadlock regression")
+	}
+	sc.mu.Unlock()
+}
+
+// nonReadingPeerServer upgrades a connection and intentionally never reads
+// from it, so a writer can fill the peer's TCP receive/send-buffer pipeline.
+func nonReadingPeerServer(t *testing.T) *httptest.Server {
+	t.Helper()
+	var upgrader websocket.Upgrader
+	done := make(chan struct{})
+	t.Cleanup(func() { close(done) })
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		conn, err := upgrader.Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		if tcp, ok := conn.UnderlyingConn().(*net.TCPConn); ok {
+			_ = tcp.SetReadBuffer(4096)
+		}
+		defer conn.Close()
+		<-done
+	}))
+}
+
+// TestSafeConnWriteControlDeadlineAndCloseUnderTCPBackpressure uses a real
+// non-reading peer with shrunk TCP buffers and one very large data frame. The
+// frame blocks in the kernel rather than behind a test-controlled mutex. The
+// test pins the MF-1 contract end to end: WriteControl obeys its caller
+// deadline, no hidden force-close is armed by slow data writes, and an
+// explicit Close immediately interrupts the half-open writer.
+func TestSafeConnWriteControlDeadlineAndCloseUnderTCPBackpressure(t *testing.T) {
+	server := nonReadingPeerServer(t)
+	defer server.Close()
+	sc := dialEcho(t, server)
+	if tcp, ok := sc.GetConn().UnderlyingConn().(*net.TCPConn); ok {
+		_ = tcp.SetWriteBuffer(4096)
+	}
+
+	writeDone := make(chan error, 1)
+	go func() {
+		writeDone <- sc.WriteMessage(websocket.BinaryMessage, make([]byte, 16<<20))
+	}()
+
+	// Give the writer scheduler time to enter write(2), then verify that the
+	// large frame is genuinely still in flight. Completing a 16 MiB frame to a
+	// non-reading peer with 4 KiB buffers would itself indicate a test setup
+	// problem, not the production behavior being validated.
+	time.Sleep(30 * time.Millisecond)
+	select {
+	case err := <-writeDone:
+		t.Fatalf("large frame unexpectedly completed before backpressure test (err=%v)", err)
+	default:
+	}
+
+	controlStarted := time.Now()
+	_ = sc.WriteControl(websocket.PingMessage, nil, time.Now().Add(60*time.Millisecond))
+	controlElapsed := time.Since(controlStarted)
+	if controlElapsed > 250*time.Millisecond {
+		t.Fatalf("WriteControl took %s with a 60ms deadline under TCP backpressure", controlElapsed)
+	}
+
+	select {
+	case <-sc.closeDone:
+		t.Fatal("connection was force-closed without an explicit Close")
+	default:
+	}
+
+	closeStarted := time.Now()
+	if err := sc.Close(); err != nil {
+		t.Fatalf("Close returned error: %v", err)
+	}
+	if elapsed := time.Since(closeStarted); elapsed > 150*time.Millisecond {
+		t.Fatalf("Close took %s behind a half-open write", elapsed)
+	}
+	select {
+	case <-writeDone:
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("Close did not interrupt the backpressured data writer")
 	}
 }
 

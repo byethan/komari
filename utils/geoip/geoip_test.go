@@ -1,72 +1,107 @@
-package geoip_test
+package geoip
 
 import (
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"testing"
-
-	"github.com/komari-monitor/komari/utils/geoip"
 )
 
-// 测试GeoIP数据库的初始化和更新功能
-func TestMmdb(t *testing.T) {
-	geoip.CurrentProvider, _ = geoip.NewMaxMindGeoIPService()
-	testIpAddr(t)
-}
-func TestIpApi(t *testing.T) {
-	geoip.CurrentProvider, _ = geoip.NewIPAPIService()
-	testIpAddr(t)
-}
+func TestInternetDataProvider(t *testing.T) {
+	var gotPath string
+	var status int
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	old := internetDataBaseURL
+	internetDataBaseURL = srv.URL
+	t.Cleanup(func() { internetDataBaseURL = old })
+	p := httpProviders["internetdata"]
 
-func TestGeojs(t *testing.T) {
-	geoip.CurrentProvider, _ = geoip.NewGeoJSService()
-	testIpAddr(t)
-}
-
-func TestIpInfo(t *testing.T) {
-	geoip.CurrentProvider, _ = geoip.NewIPInfoService()
-	testIpAddr(t)
-}
-func testIpAddr(t *testing.T) {
-	// IPv4
-	ipaddr := "8.8.8.8"
-	ip := net.ParseIP(ipaddr)
-	record, err := geoip.GetGeoInfo(ip)
-	if err != nil {
-		t.Errorf("Failed to get GeoIP info for IP %s: %v", ipaddr, err)
+	status, body = http.StatusOK, `{"ip":"8.8.8.8","location":{"country":"US","country_name":"United States"}}`
+	info, err := p.GetGeoInfo(net.ParseIP("8.8.8.8"))
+	if err != nil || info.ISOCode != "US" || info.Name != "United States" || gotPath != "/8.8.8.8" {
+		t.Fatalf("v4: info=%+v err=%v path=%q", info, err, gotPath)
 	}
 
-	if record != nil {
-		if record.ISOCode == "" && record.Name == "" {
-			t.Errorf("Country information is missing for IP %s", ipaddr)
+	info, err = p.GetGeoInfo(net.ParseIP("2001:4860:4860::8888"))
+	if err != nil || info.ISOCode != "US" || gotPath != "/2001:4860:4860::8888" {
+		t.Fatalf("v6: info=%+v err=%v path=%q", info, err, gotPath)
+	}
+
+	status, body = http.StatusOK, `{"ip":"10.0.0.1","is_bogon":true}`
+	if _, err := p.GetGeoInfo(net.ParseIP("10.0.0.1")); err == nil {
+		t.Fatal("expected error for empty country")
+	}
+
+	status, body = http.StatusTooManyRequests, `{"error":"too many requests"}`
+	if _, err := p.GetGeoInfo(net.ParseIP("8.8.8.8")); err == nil {
+		t.Fatal("expected error for non-200")
+	}
+}
+
+func TestIP2LocationProvider(t *testing.T) {
+	var gotAuth string
+	var status int
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		if r.URL.Query().Get("ip") == "" {
+			t.Errorf("missing ip query parameter")
 		}
-	} else {
-		t.Errorf("GeoIP record is nil for IP %s", ipaddr)
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	old := ip2locationAPIURL
+	ip2locationAPIURL = srv.URL + "/"
+	t.Cleanup(func() { ip2locationAPIURL = old })
+	p := httpProviders["ip2location"]
+
+	t.Setenv("KOMARI_IP2LOCATION_API_KEY", "")
+	status, body = http.StatusOK, `{"ip":"8.8.8.8","country_code":"US","country_name":"United States of America"}`
+	info, err := p.GetGeoInfo(net.ParseIP("8.8.8.8"))
+	if err != nil || info.ISOCode != "US" || info.Name != "United States of America" || gotAuth != "" {
+		t.Fatalf("no key: info=%+v err=%v auth=%q", info, err, gotAuth)
 	}
 
-	t.Logf("IPv4:[%s]%s - %s", ipaddr, record.ISOCode, record.Name)
+	t.Setenv("KOMARI_IP2LOCATION_API_KEY", "test-key")
+	status, body = http.StatusOK, `{"country_code":"DE","country_name":"Germany"}`
+	if _, err := p.GetGeoInfo(net.ParseIP("2001:db8::1")); err != nil || gotAuth != "Bearer test-key" {
+		t.Fatalf("with key: err=%v auth=%q", err, gotAuth)
+	}
 
-	// IPv6
-	ipaddr = "2001:4860:4860::8888"
-	ip = net.ParseIP(ipaddr)
-	record, err = geoip.GetGeoInfo(ip)
-	if err != nil {
-		t.Errorf("Failed to get GeoIP info for IPv6 %s: %v", ipaddr, err)
+	status, body = http.StatusOK, `{"ip":"10.0.0.1","country_code":null,"country_name":null}`
+	if _, err := p.GetGeoInfo(net.ParseIP("10.0.0.1")); err == nil {
+		t.Fatal("expected error for private ip")
 	}
-	if record != nil {
-		if record.ISOCode == "" && record.Name == "" {
-			t.Errorf("Country information is missing for IPv6 %s", ipaddr)
-		}
-	} else {
-		t.Errorf("GeoIP record is nil for IPv6 %s", ipaddr)
+
+	status, body = http.StatusBadRequest, `{"error":{"error_code":10001,"error_message":"Invalid IP address."}}`
+	if _, err := p.GetGeoInfo(net.ParseIP("8.8.8.8")); err == nil {
+		t.Fatal("expected error for API error response")
 	}
-	t.Logf("IPv6:[%s]%s - %s", ipaddr, record.ISOCode, record.Name)
 }
 
-func TestUnicodeEmoji(t *testing.T) {
-	ISOCode := "CN"
-	emoji := geoip.GetRegionUnicodeEmoji(ISOCode)
-	if emoji != "🇨🇳" {
-		t.Errorf("Expected emoji for %s, got %s", ISOCode, emoji)
+func TestEmptyGeoIPProviderReturnsError(t *testing.T) {
+	providerMu.Lock()
+	old := currentProvider
+	currentProvider = nil
+	providerMu.Unlock()
+	t.Cleanup(func() {
+		providerMu.Lock()
+		currentProvider = old
+		providerMu.Unlock()
+	})
+
+	if _, err := GetGeoInfo(net.ParseIP("8.8.8.8")); err == nil {
+		t.Fatal("expected GetGeoInfo to return error when provider is empty")
 	}
-	t.Logf("Emoji for %s: %s", ISOCode, emoji)
+	if err := UpdateDatabase(); err == nil {
+		t.Fatal("expected UpdateDatabase to return error when provider is empty")
+	}
 }

@@ -18,7 +18,10 @@ var (
 	once            = sync.Once{}
 )
 
-const removedCloudflareAccessProvider = "CloudflareAccess"
+var removedOAuthProviders = []string{
+	"CloudflareAccess",
+	"qq",
+}
 
 func CurrentProvider() factory.IOidcProvider {
 	mu.Lock()
@@ -54,8 +57,7 @@ func LoadProvider(name string, configJson string) error {
 	if err := json.Unmarshal([]byte(configJson), currentProvider.GetConfiguration()); err != nil {
 		return fmt.Errorf("failed to unmarshal config for provider %s: %w", name, err)
 	}
-	err := currentProvider.Init()
-	if err != nil {
+	if err := currentProvider.Init(); err != nil {
 		return fmt.Errorf("failed to initialize provider %s: %w", name, err)
 	}
 	return nil
@@ -96,8 +98,7 @@ func Initialize() error {
 		LoadProvider("github", "{}")
 		return nil
 	}
-	err = LoadProvider(provider.Name, provider.Addition)
-	if err != nil {
+	if err := LoadProvider(provider.Name, provider.Addition); err != nil {
 		logger.Errorf("oauth", "Failed to load OIDC provider %s: %v", provider.Name, err)
 		return err
 	}
@@ -105,14 +106,18 @@ func Initialize() error {
 }
 
 func cleanupRemovedProviders() {
-	if err := database.DeleteOidcConfigByName(removedCloudflareAccessProvider); err != nil {
-		logger.Errorf("oauth", "Failed to delete removed OIDC provider %s: %v", removedCloudflareAccessProvider, err)
-	}
-
 	cfg, _ := config.GetAs[string](config.OAuthProviderKey, "github")
-	if cfg == removedCloudflareAccessProvider {
-		if err := config.Set(config.OAuthProviderKey, "github"); err != nil {
-			logger.Errorf("oauth", "Failed to reset removed OIDC provider %s: %v", removedCloudflareAccessProvider, err)
+	for _, removed := range removedOAuthProviders {
+		if err := database.DeleteOidcConfigByName(removed); err != nil {
+			logger.Errorf("oauth", "Failed to delete removed OIDC provider %s: %v", removed, err)
+		}
+		if cfg == removed {
+			if err := config.Set(config.OAuthProviderKey, "github"); err != nil {
+				logger.Errorf("oauth", "Failed to reset removed OIDC provider %s: %v", removed, err)
+			}
+			if err := config.Set(config.OAuthEnabledKey, false); err != nil {
+				logger.Errorf("oauth", "Failed to disable OAuth after removing provider %s: %v", removed, err)
+			}
 		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -13,7 +14,6 @@ import (
 	"github.com/komari-monitor/komari/database/auditlog"
 	"github.com/komari-monitor/komari/database/dbcore"
 	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/database/records"
 	"github.com/komari-monitor/komari/database/tasks"
 	"github.com/komari-monitor/komari/internal/config"
 	"github.com/komari-monitor/komari/internal/lifecycle"
@@ -37,7 +37,10 @@ func init() {
 	})
 	RegisterWithGroupAndMeta("deleteSession", rpc.RoleAdmin, adminDeleteSession, &rpc.MethodMeta{
 		Name:    "admin:deleteSession",
-		Summary: "Delete a session by token",
+		Summary: "Delete a session by public session ID",
+		Params: []rpc.ParamMeta{
+			{Name: "session", Type: "string", Required: true, Description: "Opaque session identifier returned by admin:getSessions"},
+		},
 		Returns: "null",
 	})
 	RegisterWithGroupAndMeta("deleteAllSessions", rpc.RoleAdmin, adminDeleteAllSessions, &rpc.MethodMeta{
@@ -50,10 +53,17 @@ func init() {
 		Summary: "Get all settings",
 		Returns: "object",
 	})
+	RegisterWithGroupAndMeta("getLastRunVersion", rpc.RoleAdmin, adminGetLastRunVersion, &rpc.MethodMeta{
+		Name:    "admin:getLastRunVersion",
+		Summary: "Get the version recorded before this startup",
+		Returns: "{ last_run_version: string | null }",
+	})
 	RegisterWithGroupAndMeta("editSettings", rpc.RoleAdmin, adminEditSettings, &rpc.MethodMeta{
-		Name:    "admin:editSettings",
-		Summary: "Update settings (partial)",
-		Returns: "null | { restart_required: true, guide_path: string }",
+		Name:             "admin:editSettings",
+		Summary:          "Update settings (partial)",
+		Description:      "Pass setting key/value pairs directly in the parameter object.",
+		AdditionalParams: true,
+		Returns:          "null | { restart_required: true, guide_path: string }",
 	})
 	RegisterWithGroupAndMeta("clearAllRecords", rpc.RoleAdmin, adminClearAllRecords, &rpc.MethodMeta{
 		Name:    "admin:clearAllRecords",
@@ -61,20 +71,25 @@ func init() {
 		Returns: "null",
 	})
 	RegisterWithGroupAndMeta("orderClients", rpc.RoleAdmin, adminOrderClients, &rpc.MethodMeta{
-		Name:    "admin:orderClients",
-		Summary: "Reorder clients (map of uuid->weight)",
+		Name:             "admin:orderClients",
+		Summary:          "Reorder clients (map of uuid->weight)",
+		Description:      "Pass either { \"<uuid>\": <weight> } directly or { \"order\": { \"<uuid>\": <weight> } }.",
+		AdditionalParams: true,
+		Params: []rpc.ParamMeta{
+			{Name: "order", Type: "object", Description: "Optional wrapper map of client UUID -> integer weight"},
+		},
 		Returns: "null",
 	})
 }
 
 func adminGetSessions(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
-	ss, err := accounts.GetAllSessions()
+	ss, err := accounts.GetAllSessionInfos()
 	if err != nil {
 		return nil, rpc.MakeError(rpc.InternalError, "Failed to retrieve sessions: "+err.Error(), nil)
 	}
 	current := ""
-	if meta := rpc.MetaFromContext(ctx); meta != nil {
-		current = meta.SessionToken
+	if meta := rpc.MetaFromContext(ctx); meta != nil && meta.SessionToken != "" {
+		current = accounts.SessionPublicID(meta.SessionToken)
 	}
 	return map[string]any{"current": current, "data": ss}, nil
 }
@@ -82,25 +97,54 @@ func adminGetSessions(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.Jso
 func adminDeleteSession(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
 	var params struct {
 		Session string `json:"session"`
+		ID      string `json:"id"`
 	}
 	req.BindParams(&params)
-	if params.Session == "" {
+	identifier := strings.TrimSpace(params.Session)
+	if identifier == "" {
+		identifier = strings.TrimSpace(params.ID)
+	}
+	if identifier == "" {
 		return nil, rpc.MakeError(rpc.InvalidParams, "session is required", nil)
 	}
-	if err := accounts.DeleteSession(params.Session); err != nil {
+	existing, found, err := accounts.DeleteSessionByIdentifier(identifier)
+	if err != nil {
 		return nil, rpc.MakeError(rpc.InternalError, "Failed to delete session: "+err.Error(), nil)
 	}
 	actor, ip := auditActor(ctx)
-	auditlog.Log(ip, actor, "delete session", "info")
+	displayID := identifier
+	if found && existing != nil {
+		displayID = accounts.SessionPublicIDFromHash(existing.Session)
+	} else {
+		displayID = auditlog.MaskToken(identifier)
+	}
+	parts := []string{"Delete session: session=" + displayID}
+	if found && existing != nil {
+		if userLabel := auditlog.FormatUserUUID(existing.UUID); userLabel != "" {
+			parts = append(parts, "user="+userLabel)
+		}
+		if existing.LoginMethod != "" {
+			parts = append(parts, "method="+existing.LoginMethod)
+		}
+		if existing.Ip != "" {
+			parts = append(parts, "session_ip="+existing.Ip)
+		}
+		if existing.UserAgent != "" {
+			parts = append(parts, "ua="+auditlog.Truncate(existing.UserAgent, 120))
+		}
+	}
+	auditlog.Log(ip, actor, strings.Join(parts, ", "), "info")
 	return nil, nil
 }
 
 func adminDeleteAllSessions(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	var count int64
+	_ = dbcore.GetDBInstance().Model(&models.Session{}).Count(&count).Error
 	if err := accounts.DeleteAllSessions(); err != nil {
 		return nil, rpc.MakeError(rpc.InternalError, "Failed to delete all sessions: "+err.Error(), nil)
 	}
 	actor, ip := auditActor(ctx)
-	auditlog.Log(ip, actor, "delete all sessions", "warn")
+	auditlog.Log(ip, actor, fmt.Sprintf("Delete all sessions: count=%d", count), "warn")
 	return nil, nil
 }
 
@@ -110,6 +154,10 @@ func adminGetSettings(_ context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonR
 		return nil, rpc.MakeError(rpc.InternalError, "Failed to get settings: "+err.Error(), nil)
 	}
 	return cst, nil
+}
+
+func adminGetLastRunVersion(_ context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
+	return map[string]any{"last_run_version": dbcore.LastRunVersion()}, nil
 }
 
 // metricStoreConfigKeys 是与 metrics 独立数据库及 rollup 策略相关、需要
@@ -143,6 +191,19 @@ func adminEditSettings(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 		return nil, rpc.MakeError(rpc.InvalidParams, "Invalid or missing request body: "+err.Error(), nil)
 	}
 	removeRetiredLowResourceMode(cfg)
+	if timezone, exists := cfg[config.TrafficDefaultTimezoneKey]; exists {
+		value, ok := timezone.(string)
+		if !ok {
+			return nil, rpc.MakeError(rpc.InvalidParams, "traffic_default_timezone must be a string", nil)
+		}
+		value = strings.TrimSpace(value)
+		if value != "" {
+			if _, err := time.LoadLocation(value); err != nil {
+				return nil, rpc.MakeError(rpc.InvalidParams, "traffic_default_timezone must be a valid IANA timezone", nil)
+			}
+		}
+		cfg[config.TrafficDefaultTimezoneKey] = value
+	}
 	if err := validateMetricRollupSettingChanges(cfg); err != nil {
 		return nil, rpc.MakeError(rpc.InvalidParams, err.Error(), nil)
 	}
@@ -177,6 +238,7 @@ func adminEditSettings(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 		cancel()
 	}
 
+	beforeCfg, _ := config.GetAll()
 	if err := config.SetMany(cfg); err != nil {
 		return nil, rpc.MakeError(rpc.InternalError, "Failed to update settings: "+err.Error(), nil)
 	}
@@ -188,7 +250,7 @@ func adminEditSettings(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 		if err := metricstore.Reload(reloadCtx); err != nil {
 			cancel()
 			if errors.Is(err, metricstore.ErrStructureUpgradeRequired) {
-				auditSettingsUpdate(ctx, cfg)
+				auditSettingsUpdate(ctx, beforeCfg, cfg)
 				lifecycle.RequestRestart(lifecycle.RestartForMetricStoreStructureUpgrade)
 				return map[string]any{
 					"restart_required": true,
@@ -201,17 +263,27 @@ func adminEditSettings(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 		cancel()
 	}
 
-	auditSettingsUpdate(ctx, cfg)
+	auditSettingsUpdate(ctx, beforeCfg, cfg)
 	return nil, nil
 }
 
-func auditSettingsUpdate(ctx context.Context, cfg map[string]interface{}) {
-	message := "update settings: "
-	for key := range cfg {
-		message += key + ", "
-	}
-	if len(message) > 2 {
-		message = message[:len(message)-2]
+func auditSettingsUpdate(ctx context.Context, beforeCfg, cfg map[string]interface{}) {
+	changedKeys, diffLines := auditlog.FormatDiff(beforeCfg, cfg)
+	var message string
+	if len(changedKeys) > 0 {
+		summary := "Update settings: " + strings.Join(changedKeys, ", ")
+		message = auditlog.JoinLines(summary, diffLines...)
+	} else {
+		keys := make([]string, 0, len(cfg))
+		for k := range cfg {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys)
+		if len(keys) > 0 {
+			message = "Update settings (no effective changes): " + strings.Join(keys, ", ")
+		} else {
+			message = "Update settings (empty)"
+		}
 	}
 	actor, ip := auditActor(ctx)
 	auditlog.Log(ip, actor, message, "info")
@@ -353,18 +425,23 @@ func toInt(v any, fallback int) int {
 }
 
 func adminClearAllRecords(ctx context.Context, _ *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
-
-	records.DeleteAll()
+	metricstore.DeleteAllRecords(ctx)
 	tasks.DeleteAllPingRecords()
 	actor, ip := auditActor(ctx)
-	auditlog.Log(ip, actor, "clear all records", "info")
+	auditlog.Log(ip, actor, "Clear all load and ping records (all clients)", "warn")
 	return nil, nil
 }
 
 func adminOrderClients(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.JsonRpcError) {
 	var order map[string]int
 	if err := req.BindParams(&order); err != nil {
-		return nil, rpc.MakeError(rpc.InvalidParams, "Invalid or missing request body: "+err.Error(), nil)
+		var wrapped struct {
+			Order map[string]int `json:"order"`
+		}
+		if err2 := req.BindParams(&wrapped); err2 != nil || wrapped.Order == nil {
+			return nil, rpc.MakeError(rpc.InvalidParams, "Invalid or missing request body: "+err.Error(), nil)
+		}
+		order = wrapped.Order
 	}
 	db := dbcore.GetDBInstance()
 	for uuid, weight := range order {
@@ -372,7 +449,38 @@ func adminOrderClients(ctx context.Context, req *rpc.JsonRpcRequest) (any, *rpc.
 			return nil, rpc.MakeError(rpc.InternalError, "Failed to update client weight: "+err.Error(), nil)
 		}
 	}
+	type orderItem struct {
+		uuid   string
+		weight int
+	}
+	items := make([]orderItem, 0, len(order))
+	for uuid, weight := range order {
+		if strings.TrimSpace(uuid) == "" {
+			continue
+		}
+		items = append(items, orderItem{uuid: strings.TrimSpace(uuid), weight: weight})
+	}
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].weight != items[j].weight {
+			return items[i].weight < items[j].weight
+		}
+		return items[i].uuid < items[j].uuid
+	})
+	uuids := make([]string, len(items))
+	for i, item := range items {
+		uuids[i] = item.uuid
+	}
+	labels := auditlog.FormatClientUUIDs(uuids)
+	entries := make([]string, 0, len(items))
+	for i, item := range items {
+		label := item.uuid
+		if i < len(labels) && labels[i] != "" {
+			label = labels[i]
+		}
+		entries = append(entries, fmt.Sprintf("%s=%d", label, item.weight))
+	}
 	actor, ip := auditActor(ctx)
-	auditlog.Log(ip, actor, "order clients", "info")
+	summary := fmt.Sprintf("Order clients: updated %d client(s)", len(items))
+	auditlog.Log(ip, actor, auditlog.JoinLines(summary, strings.Join(entries, ", ")), "info")
 	return nil, nil
 }

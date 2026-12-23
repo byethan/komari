@@ -6,17 +6,17 @@ on:
       server_ref:
         description: Komari server tag or commit to build
         required: true
-        default: "1.2.5"
+        default: "1.7.0"
         type: string
       frontend_ref:
-        description: byethan/komari-web tag or commit to embed
+        description: komari-monitor/komari-web tag or commit to embed
         required: true
-        default: "1.2.5"
+        default: "1.7.0"
         type: string
       image_tag:
         description: GHCR image tag to publish
         required: true
-        default: "1.2.5-byethan.1"
+        default: "1.7.0-byethan.1"
         type: string
 
 permissions:
@@ -51,7 +51,7 @@ jobs:
       - name: Check out selected frontend source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          repository: byethan/komari-web
+          repository: komari-monitor/komari-web
           ref: ${{ inputs.frontend_ref }}
           path: frontend
           fetch-depth: 1
@@ -68,20 +68,26 @@ jobs:
         working-directory: frontend
         run: |
           set -euxo pipefail
-          npm ci
+          npm ci --include=dev
           npm run build
 
       - name: Embed frontend into server source
         run: |
           set -euxo pipefail
-          mkdir -p server/web/public/defaultTheme/dist
-          rm -rf server/web/public/defaultTheme/dist/*
-          cp -R frontend/dist/. server/web/public/defaultTheme/dist/
-          cp frontend/komari-theme.json server/web/public/defaultTheme/
-          if [ -f frontend/preview.png ]; then
-            cp frontend/preview.png server/web/public/defaultTheme/
+          theme=server/web/public/defaultTheme
+          mkdir -p "$theme"
+          test -s frontend/dist/index.html
+          cp frontend/komari-theme.json "$theme/"
+          if grep -q 'go:embed defaultTheme/dist.tar.zst' server/web/public/public.go; then
+            tar -C frontend/dist -cf - . | zstd -19 -T0 -q -f -o "$theme/dist.tar.zst"
+            zstd -t "$theme/dist.tar.zst"
+          else
+            mkdir -p "$theme/dist"
+            cp -R frontend/dist/. "$theme/dist/"
           fi
-          test -s server/web/public/defaultTheme/dist/index.html
+          if [ -f frontend/preview.png ]; then
+            cp frontend/preview.png "$theme/"
+          fi
 
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff

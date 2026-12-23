@@ -2,18 +2,19 @@ package rpc
 
 import (
 	"context"
+	"strings"
+	"sync"
 	"testing"
 )
 
 // helper to fetch handler (test only)
 func getHandler(name string) Handler {
-	muHandlers.RLock()
-	defer muHandlers.RUnlock()
-	return handlers[name]
+	return lookupHandler(name)
 }
 
 // 重复注册
 func TestRegisterDuplicateAndReserved(t *testing.T) {
+	resetRegistry(t)
 	name := "sample.method"
 	// first register should succeed
 	if err := Register(name, func(ctx context.Context, req *JsonRpcRequest) (any, *JsonRpcError) { return "ok", nil }); err != nil {
@@ -30,6 +31,7 @@ func TestRegisterDuplicateAndReserved(t *testing.T) {
 }
 
 func TestRegisterWithoutMetadataIsDiscoverable(t *testing.T) {
+	resetRegistry(t)
 	method := "sample.noMeta"
 	if err := Register(method, func(context.Context, *JsonRpcRequest) (any, *JsonRpcError) {
 		return map[string]any{"ok": true}, nil
@@ -48,6 +50,7 @@ func TestRegisterWithoutMetadataIsDiscoverable(t *testing.T) {
 
 // 内部函数
 func TestInternalMethods(t *testing.T) {
+	resetRegistry(t)
 	res, err := Invoke("rpc.ping", nil)
 	if err != nil {
 		t.Fatalf("rpc.ping returned error: %+v", err)
@@ -67,6 +70,7 @@ func TestInternalMethods(t *testing.T) {
 
 // Test rpc.help functionality
 func TestRpcHelp(t *testing.T) {
+	resetRegistry(t)
 	// Register a method with metadata
 	method := "demo.echo"
 	RegisterWithMeta(method, func(ctx context.Context, req *JsonRpcRequest) (any, *JsonRpcError) {
@@ -90,8 +94,56 @@ func TestRpcHelp(t *testing.T) {
 	}
 }
 
+// TestRegistryScopeAndSensitivityConcurrentAccess exercises the read paths
+// together with their corresponding writers. The registry is shared by plugin
+// load/unload operations, so these accessors must not retain an entry pointer
+// after releasing regMu.
+func TestRegistryScopeAndSensitivityConcurrentAccess(t *testing.T) {
+	resetRegistry(t)
+	method := "test.concurrentRegistry"
+	if err := Register(method, func(context.Context, *JsonRpcRequest) (any, *JsonRpcError) {
+		return nil, nil
+	}); err != nil {
+		t.Fatalf("Register failed: %v", err)
+	}
+	t.Cleanup(func() {
+		regMu.Lock()
+		delete(registry, method)
+		regMu.Unlock()
+	})
+
+	const iterations = 2000
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < iterations; j++ {
+				_ = RequiredScope(method)
+				_ = HasExplicitMethodScope(method)
+				_ = IsSensitive(method)
+			}
+		}()
+	}
+	for i := 0; i < 2; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < iterations; j++ {
+				RegisterMethodScope(method, ScopeFullAdmin)
+				MarkSensitive(method)
+			}
+		}()
+	}
+	wg.Wait()
+	if !HasExplicitMethodScope(method) || !IsSensitive(method) {
+		t.Fatal("concurrent registry writers did not leave method metadata registered")
+	}
+}
+
 // Test BindParams positional array -> struct mapping
 func TestBindParamsPositionalStruct(t *testing.T) {
+	resetRegistry(t)
 	type Pair struct {
 		First  int
 		Second int
@@ -122,4 +174,26 @@ func TestBindParamsPositionalStruct(t *testing.T) {
 	if p.First != 9 || p.Second != 8 {
 		t.Fatalf("expected (9,8) got %+v", p)
 	}
+}
+
+// resetRegistry drops handlers registered by tests while keeping the built-in
+// rpc.* methods created by init(). Without this, repeated runs (-count=N) fail
+// on "method already registered".
+func resetRegistry(t *testing.T) {
+	t.Helper()
+	clear := func() {
+		regMu.Lock()
+		for method, e := range registry {
+			if !strings.HasPrefix(method, "rpc.") {
+				e.handler = nil
+				e.meta = nil
+				if !e.hasScope && !e.sensitive {
+					delete(registry, method)
+				}
+			}
+		}
+		regMu.Unlock()
+	}
+	clear()
+	t.Cleanup(clear)
 }

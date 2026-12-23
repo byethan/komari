@@ -27,14 +27,15 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
-	"github.com/dop251/goja"
-	"github.com/dop251/goja_nodejs/require"
+	"github.com/Calcium-Ion/moejs"
 	"github.com/gin-gonic/gin"
 	"github.com/komari-monitor/komari/database/models"
 	"github.com/komari-monitor/komari/internal/scheduler"
 	"github.com/komari-monitor/komari/pkg/jsruntime"
+	"github.com/komari-monitor/komari/pkg/jsruntime/require"
 	"github.com/komari-monitor/komari/pkg/rpc"
 	"github.com/komari-monitor/komari/web/connection"
 )
@@ -94,15 +95,26 @@ type Info struct {
 	LastError string `json:"last_error"`
 }
 
+type hookSnapshot struct {
+	request   []*hookEntry
+	response  []*hookEntry
+	wsConnect []*hookEntry
+	wsMessage []*hookEntry
+	wsSend    []*hookEntry
+	wsClose   []*hookEntry
+}
+
 // Manager owns the installed plugin set: load/unload lifecycle, persisted
 // state, per-plugin logs, and the host engine used by server.route.
 type Manager struct {
-	mu        sync.RWMutex
-	engine    *gin.Engine
-	instances map[string]*Instance
-	routes    map[string]map[string]bool // short -> "METHOD path" -> gin slot registered
-	hooks     []*hookEntry               // http request/response hooks in registration order
-	injects   []*injectEntry             // html head/body fragments in registration order
+	mu         sync.RWMutex
+	engine     *gin.Engine
+	instances  map[string]*Instance
+	routes     map[string]map[string]bool // short -> "METHOD path" -> gin slot registered
+	hooks      []*hookEntry               // http request/response hooks in registration order
+	injects    []*injectEntry             // html head/body fragments in registration order
+	hookSnap   atomic.Pointer[hookSnapshot]
+	injectSnap atomic.Pointer[[]*injectEntry]
 
 	stateMu sync.Mutex
 	state   *State
@@ -113,15 +125,16 @@ type Manager struct {
 
 // Instance is one loaded plugin runtime plus its host bindings.
 type Instance struct {
-	mu         sync.RWMutex
-	info       models.Plugin
-	dir        string
-	runtime    *jsruntime.Runtime
-	host       *jsruntime.Host
-	handlers   map[string]goja.Callable // "METHOD path" -> current route handler
-	statics    map[string]*staticConfig // mount path -> static folder config
-	rpcMethods map[string]goja.Callable // registered RPC method -> JS handler
-	cronJobs   []string                 // scheduler job names, removed on unload
+	mu                   sync.RWMutex
+	info                 models.Plugin
+	dir                  string
+	runtime              *jsruntime.Runtime
+	host                 *jsruntime.Host
+	handlers             map[string]moejs.Value   // "METHOD path" -> current route handler
+	statics              map[string]*staticConfig // mount path -> static folder config
+	rpcMethods           map[string]moejs.Value   // registered RPC method -> JS handler
+	cronJobs             []string                 // scheduler job names, removed on unload
+	notificationChannels map[string]struct{}
 }
 
 // global is the process-wide plugin manager.
@@ -261,7 +274,7 @@ func (m *Manager) load(short string) error {
 	logs.Reset()
 	_, _ = logs.Write([]byte("[plugin] loading " + short + "\n"))
 
-	inst := &Instance{info: info, dir: dir, handlers: make(map[string]goja.Callable), statics: make(map[string]*staticConfig)}
+	inst := &Instance{info: info, dir: dir, handlers: make(map[string]moejs.Value), statics: make(map[string]*staticConfig)}
 	m.mu.Lock()
 	if _, ok := m.instances[short]; ok {
 		m.mu.Unlock()
@@ -305,8 +318,8 @@ func (m *Manager) load(short string) error {
 
 	if rt.HasFunction("load") {
 		if err := rt.CallVoid("load"); err != nil {
-			rt.Close()
 			m.dropInstance(short, inst)
+			rt.Close()
 			return fmt.Errorf("plugin %q load() failed: %w", short, err)
 		}
 	}
@@ -328,16 +341,26 @@ func (m *Manager) load(short string) error {
 // unload behavior. The caller must not hold any Manager lock.
 func (m *Manager) dropInstance(short string, inst *Instance) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
 	if m.instances[short] != inst {
+		m.mu.Unlock()
 		return // replaced by a newer load or already unloaded
 	}
 	delete(m.instances, short)
+	m.mu.Unlock()
+	_ = m.detachInstance(short, inst)
+}
+
+func (m *Manager) detachInstance(short string, inst *Instance) error {
+	err := m.unregisterNotificationChannels(inst)
+	m.mu.Lock()
+	defer m.mu.Unlock()
 	inst.mu.Lock()
 	for method := range inst.rpcMethods {
 		rpc.Unregister(method)
 	}
-	removeCronJobs(inst.cronJobs)
+	for _, name := range inst.cronJobs {
+		scheduler.Remove(name)
+	}
 	inst.runtime = nil
 	inst.host = nil
 	clear(inst.handlers)
@@ -347,15 +370,7 @@ func (m *Manager) dropInstance(short string, inst *Instance) {
 	inst.mu.Unlock()
 	m.removeHooksLocked(short)
 	m.removeInjectsLocked(short)
-}
-
-// removeCronJobs cancels and forgets the scheduler jobs of one plugin load.
-// It runs with the instance lock held; scheduler.Remove only takes the
-// scheduler's own lock, so no lock cycle is possible.
-func removeCronJobs(names []string) {
-	for _, name := range names {
-		scheduler.Remove(name)
-	}
+	return err
 }
 
 // unload stops one plugin. The instance is claimed (removed from the map)
@@ -378,29 +393,14 @@ func (m *Manager) unload(short string) error {
 	rt := inst.runtime
 	inst.mu.RUnlock()
 	var unloadErr error
-	if rt != nil {
-		if rt.HasFunction("unload") {
-			if err := rt.CallVoid("unload"); err != nil {
-				unloadErr = fmt.Errorf("plugin %q unload() failed: %w", short, err)
-			}
+	if rt != nil && rt.HasFunction("unload") {
+		if err := rt.CallVoid("unload"); err != nil {
+			unloadErr = fmt.Errorf("plugin %q unload() failed: %w", short, err)
 		}
 	}
-	m.mu.Lock()
-	inst.mu.Lock()
-	for method := range inst.rpcMethods {
-		rpc.Unregister(method)
+	if err := m.detachInstance(short, inst); err != nil && unloadErr == nil {
+		unloadErr = err
 	}
-	removeCronJobs(inst.cronJobs)
-	inst.runtime = nil
-	inst.host = nil
-	clear(inst.handlers)
-	clear(inst.statics)
-	clear(inst.rpcMethods)
-	inst.cronJobs = nil
-	inst.mu.Unlock()
-	m.removeHooksLocked(short)
-	m.removeInjectsLocked(short)
-	m.mu.Unlock()
 	if rt != nil {
 		rt.Close()
 	}
@@ -470,6 +470,21 @@ func (m *Manager) setEnabled(short string, enabled, approved bool) error {
 	return nil
 }
 
+func (m *Manager) loadApproved(short string, st PluginState) error {
+	info, err := readManifest(filepath.Join(DataDir, short))
+	if err != nil {
+		return m.disableWithError(short, st, err)
+	}
+	if permissionsRequireApproval(info.Permissions) &&
+		st.ApprovedPermissionsHash != approvalPermissionsHash(info.Permissions) {
+		return m.disableWithError(short, st, ErrPermissionApprovalRequired)
+	}
+	if err := m.load(short); err != nil {
+		return m.disableWithError(short, st, err)
+	}
+	return nil
+}
+
 func (m *Manager) loadAll() error {
 	entries, err := os.ReadDir(DataDir)
 	if err != nil {
@@ -488,19 +503,8 @@ func (m *Manager) loadAll() error {
 		if !st.Enabled || m.instanceFor(short) != nil {
 			continue
 		}
-		info, err := readManifest(filepath.Join(DataDir, short))
-		if err != nil {
-			errs = append(errs, m.disableWithError(short, st, err))
-			continue
-		}
-		if permissionsRequireApproval(info.Permissions) &&
-			st.ApprovedPermissionsHash != approvalPermissionsHash(info.Permissions) {
-			errs = append(errs, m.disableWithError(short, st, ErrPermissionApprovalRequired))
-			continue
-		}
-		if err := m.load(short); err != nil {
-			errs = append(errs, m.disableWithError(short, st, err))
-			continue
+		if err := m.loadApproved(short, st); err != nil {
+			errs = append(errs, err)
 		}
 	}
 	return errors.Join(errs...)
@@ -511,16 +515,8 @@ func (m *Manager) loadAll() error {
 // plugin and keeps the error visible, mirroring the startup load path.
 func (m *Manager) restartPlugin(short string) error {
 	st := m.stateStore().get(short)
-	info, err := readManifest(filepath.Join(DataDir, short))
-	if err != nil {
-		return m.disableWithError(short, st, err)
-	}
-	if permissionsRequireApproval(info.Permissions) &&
-		st.ApprovedPermissionsHash != approvalPermissionsHash(info.Permissions) {
-		return m.disableWithError(short, st, ErrPermissionApprovalRequired)
-	}
-	if err := m.load(short); err != nil {
-		return m.disableWithError(short, st, err)
+	if err := m.loadApproved(short, st); err != nil {
+		return err
 	}
 	st.Enabled = true
 	st.LastError = ""
@@ -659,24 +655,65 @@ func ResolveFile(short, name string) (string, error) {
 	return full, nil
 }
 
-// hooksOf returns a snapshot of the hooks with the given kind.
+// hooksOf returns an immutable snapshot slice of the hooks with the given kind.
 func (m *Manager) hooksOf(kind hookKind) []*hookEntry {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	snapshot := make([]*hookEntry, 0, len(m.hooks))
+	snap := m.hookSnap.Load()
+	if snap == nil {
+		return nil
+	}
+	switch kind {
+	case hookRequest:
+		return snap.request
+	case hookResponse:
+		return snap.response
+	case hookWSConnect:
+		return snap.wsConnect
+	case hookWSMessage:
+		return snap.wsMessage
+	case hookWSSend:
+		return snap.wsSend
+	case hookWSClose:
+		return snap.wsClose
+	default:
+		return nil
+	}
+}
+
+func (m *Manager) rebuildHookSnapLocked() {
+	snap := &hookSnapshot{}
 	for _, hook := range m.hooks {
-		if hook.kind == kind {
-			snapshot = append(snapshot, hook)
+		switch hook.kind {
+		case hookRequest:
+			snap.request = append(snap.request, hook)
+		case hookResponse:
+			snap.response = append(snap.response, hook)
+		case hookWSConnect:
+			snap.wsConnect = append(snap.wsConnect, hook)
+		case hookWSMessage:
+			snap.wsMessage = append(snap.wsMessage, hook)
+		case hookWSSend:
+			snap.wsSend = append(snap.wsSend, hook)
+		case hookWSClose:
+			snap.wsClose = append(snap.wsClose, hook)
 		}
 	}
-	return snapshot
+	m.hookSnap.Store(snap)
+}
+
+func (m *Manager) rebuildInjectSnapLocked() {
+	if len(m.injects) == 0 {
+		m.injectSnap.Store(nil)
+		return
+	}
+	cloned := append([]*injectEntry(nil), m.injects...)
+	m.injectSnap.Store(&cloned)
 }
 
 // registerHook appends a hook. Called from the plugin's own event loop
 // during script evaluation; it takes the manager lock itself. matcher is
 // nil for unfiltered hooks; the plugin-declared body limit is captured at
 // registration so unloaded plugins never contribute a stale limit.
-func (m *Manager) registerHook(short string, kind hookKind, fn goja.Callable, matcher *hookMatcher) {
+func (m *Manager) registerHook(short string, kind hookKind, fn moejs.Value, matcher *hookMatcher) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	inst := m.instances[short]
@@ -688,6 +725,7 @@ func (m *Manager) registerHook(short string, kind hookKind, fn goja.Callable, ma
 	bodyLimit := inst.info.Permissions.MaxHTTPBodyBytes
 	inst.mu.RUnlock()
 	m.hooks = append(m.hooks, &hookEntry{short: short, kind: kind, fn: fn, host: host, matcher: matcher, bodyLimit: bodyLimit})
+	m.rebuildHookSnapLocked()
 }
 
 // removeHooksLocked drops all hooks of one plugin. The caller must hold the
@@ -700,14 +738,17 @@ func (m *Manager) removeHooksLocked(short string) {
 		}
 	}
 	m.hooks = kept
+	m.rebuildHookSnapLocked()
 }
 
-// injectsSnapshot returns the registered HTML injection fragments in
-// registration order.
+// injectsSnapshot returns an immutable slice of registered HTML injection
+// fragments in registration order.
 func (m *Manager) injectsSnapshot() []*injectEntry {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return append([]*injectEntry(nil), m.injects...)
+	p := m.injectSnap.Load()
+	if p == nil {
+		return nil
+	}
+	return *p
 }
 
 // registerInject appends one plugin's HTML head/body fragments. Called from
@@ -720,6 +761,7 @@ func (m *Manager) registerInject(short, head, body string) {
 		return
 	}
 	m.injects = append(m.injects, &injectEntry{short: short, head: head, body: body})
+	m.rebuildInjectSnapLocked()
 }
 
 // removeInjectsLocked drops all injection fragments of one plugin. The
@@ -732,6 +774,7 @@ func (m *Manager) removeInjectsLocked(short string) {
 		}
 	}
 	m.injects = kept
+	m.rebuildInjectSnapLocked()
 }
 
 // validShort mirrors the theme short-name rule.

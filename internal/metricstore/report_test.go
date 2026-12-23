@@ -11,24 +11,23 @@ import (
 	"time"
 
 	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/pkg/metric"
 	v2 "github.com/komari-monitor/komari/protocol/v2"
 	sqlite3 "github.com/mattn/go-sqlite3"
 )
 
-func useReportTestStore(t *testing.T, policy *metric.RollupPolicy) *metric.Store {
+func useReportTestStore(t *testing.T, policy *RollupPolicy) *Store {
 	t.Helper()
 	ctx := context.Background()
-	opts := []metric.Option{metric.WithMaxOpenConns(1)}
-	if policy != nil {
-		opts = append(opts, metric.WithRollupPolicy(*policy))
-	}
 	dsn := fmt.Sprintf("file:report-%d?mode=memory&cache=shared", time.Now().UnixNano())
-	s, err := metric.Open(ctx, metric.SQLite(dsn, opts...))
+	cfg := DefaultStoreConfig(DriverSQLite, dsn)
+	if policy != nil {
+		cfg.RollupPolicy = *policy
+	}
+	s, err := Open(ctx, cfg)
 	if err != nil {
 		t.Fatalf("open metric store: %v", err)
 	}
-	if err := createMetricDefinitions(ctx, s); err != nil {
+	if err := EnsureBuiltinMetricDefinitions(ctx, s); err != nil {
 		_ = s.Close()
 		t.Fatalf("create metric definitions: %v", err)
 	}
@@ -51,6 +50,7 @@ func useReportTestStore(t *testing.T, policy *metric.RollupPolicy) *metric.Store
 type reportCounterFault struct {
 	remaining atomic.Int32
 	denied    atomic.Int32
+	failWrite atomic.Bool
 }
 
 func (f *reportCounterFault) denyRollupRead() bool {
@@ -81,13 +81,16 @@ func (c *reportSQLiteConnector) Driver() driver.Driver {
 
 // useReportCounterFailureStore denies exactly two rollup reads after schema
 // setup, exercising failed counter restoration while leaving writes usable.
-func useReportCounterFailureStore(t *testing.T) (*metric.Store, *reportCounterFault) {
+func useReportCounterFailureStore(t *testing.T) (*Store, *reportCounterFault) {
 	t.Helper()
 	fault := &reportCounterFault{}
 	dsn := fmt.Sprintf("file:report-counter-fault-%d?mode=memory&cache=shared", time.Now().UnixNano())
 	driver := &sqlite3.SQLiteDriver{
 		ConnectHook: func(conn *sqlite3.SQLiteConn) error {
 			conn.RegisterAuthorizer(func(op int, arg1, _, _ string) int {
+				if op == sqlite3.SQLITE_TRANSACTION && arg1 == "BEGIN" && fault.failWrite.Load() {
+					return sqlite3.SQLITE_DENY
+				}
 				if op == sqlite3.SQLITE_READ && arg1 == "metric_rollups" && fault.denyRollupRead() {
 					return sqlite3.SQLITE_DENY
 				}
@@ -97,12 +100,14 @@ func useReportCounterFailureStore(t *testing.T) (*metric.Store, *reportCounterFa
 		},
 	}
 	db := sql.OpenDB(&reportSQLiteConnector{driver: driver, dsn: dsn})
-	s, err := metric.Open(context.Background(), metric.SQLite("", metric.WithDB(db), metric.WithMaxOpenConns(1)))
+	cfg := DefaultStoreConfig(DriverSQLite, "")
+	cfg.DB = db
+	s, err := Open(context.Background(), cfg)
 	if err != nil {
 		_ = db.Close()
 		t.Fatalf("open metric store: %v", err)
 	}
-	if err := createMetricDefinitions(context.Background(), s); err != nil {
+	if err := EnsureBuiltinMetricDefinitions(context.Background(), s); err != nil {
 		_ = s.Close()
 		_ = db.Close()
 		t.Fatalf("create metric definitions: %v", err)
@@ -166,6 +171,76 @@ func TestReportBatchCounterRestoreFailureInitializesStateOnce(t *testing.T) {
 	assertMetricValues(t, s, MetricTrafficDown, first.UUID, base.Add(-time.Second), base.Add(2*time.Second), []float64{0, 60})
 }
 
+func TestReportBatchRetryDoesNotCountHistoricalTraffic(t *testing.T) {
+	for _, existingBaseline := range []bool{false, true} {
+		t.Run(fmt.Sprintf("existing-baseline-%v", existingBaseline), func(t *testing.T) {
+			s, fault := useReportCounterFailureStore(t)
+			fault.remaining.Store(0)
+			ctx := context.Background()
+			base := time.Now().UTC().Truncate(time.Minute).Add(-2 * time.Minute)
+			report := v2.Report{
+				UUID: "retry-node", UpdatedAt: base,
+				Network: v2.NetworkReport{TotalUp: 12 << 30, TotalDown: 30 << 30},
+			}
+			if existingBaseline {
+				if _, err := writeReportBatch(ctx, []v2.Report{report}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			first := report
+			first.UpdatedAt = base.Add(3 * time.Second)
+			first.Network.TotalUp += 100
+			first.Network.TotalDown += 200
+			second := first
+			second.UpdatedAt = base.Add(6 * time.Second)
+			second.Network.TotalUp += 50
+			second.Network.TotalDown += 60
+			pending := []v2.Report{first, second}
+
+			fault.failWrite.Store(true)
+			for attempt := 0; attempt < 2; attempt++ {
+				if err := writePendingReports(ctx, &pending); err == nil {
+					t.Fatal("expected injected rollup write failure")
+				}
+				if len(pending) != 2 {
+					t.Fatal("failed reports were removed from pending batch")
+				}
+				value, _ := reportTrafficStates.Load(report.UUID)
+				state := value.(*reportTrafficState)
+				state.mu.Lock()
+				baseline := state.reportTrafficValues
+				state.mu.Unlock()
+				if baseline.hasUp != existingBaseline || baseline.hasDown != existingBaseline ||
+					(existingBaseline && (baseline.totalUp != report.Network.TotalUp ||
+						baseline.totalDown != report.Network.TotalDown || !baseline.timestamp.Equal(base))) {
+					t.Fatal("failed write advanced the committed counter baseline")
+				}
+			}
+			fault.failWrite.Store(false)
+			if err := writePendingReports(ctx, &pending); err != nil {
+				t.Fatalf("retry failed: %v", err)
+			}
+			if len(pending) != 0 {
+				t.Fatal("successful reports remained pending")
+			}
+
+			wantUp, wantDown := []float64{0, 50}, []float64{0, 60}
+			if existingBaseline {
+				wantUp, wantDown = []float64{0, 100, 50}, []float64{0, 200, 60}
+			}
+			assertMetricValues(t, s, MetricTrafficUp, report.UUID, base.Add(-time.Second), base.Add(time.Minute), wantUp)
+			assertMetricValues(t, s, MetricTrafficDown, report.UUID, base.Add(-time.Second), base.Add(time.Minute), wantDown)
+			var sumUp, sumDown float64
+			for i := range wantUp {
+				sumUp += wantUp[i]
+				sumDown += wantDown[i]
+			}
+			assertMetricAggregate(t, s, MetricTrafficUp, report.UUID, base.Add(-time.Second), base.Add(time.Minute), AggSum, sumUp, len(wantUp))
+			assertMetricAggregate(t, s, MetricTrafficDown, report.UUID, base.Add(-time.Second), base.Add(time.Minute), AggSum, sumDown, len(wantDown))
+		})
+	}
+}
+
 func TestWriteReportStoresMinuteMetricsAndResetAwareTraffic(t *testing.T) {
 	ctx := context.Background()
 	policy := defaultRollupPolicy()
@@ -187,7 +262,7 @@ func TestWriteReportStoresMinuteMetricsAndResetAwareTraffic(t *testing.T) {
 		GPU: &v2.GPUDetailReport{
 			AverageUsage: 25,
 			DetailedInfo: []v2.GPUDeviceInfo{{
-				Name: "GPU 0", MemoryUsed: 400, MemoryTotal: 800, Utilization: 30, Temperature: 55,
+				Name: "GPU 0", MemoryUsed: 400, MemoryTotal: 800, Utilization: 30, Temperature: 55.25,
 			}},
 		},
 	}
@@ -212,16 +287,24 @@ func TestWriteReportStoresMinuteMetricsAndResetAwareTraffic(t *testing.T) {
 	assertMetricValues(t, s, MetricTrafficUp, report.UUID, base.Add(-time.Second), base.Add(time.Minute), []float64{0, 50, 20})
 	assertMetricValues(t, s, MetricTrafficDown, report.UUID, base.Add(-time.Second), base.Add(time.Minute), []float64{0, 60, 30})
 	assertMetricValues(t, s, MetricNetTotalUp, report.UUID, base.Add(-time.Second), base.Add(time.Minute), []float64{100, 150, 20})
-	assertMetricAggregate(t, s, MetricTrafficUp, report.UUID, base.Add(-time.Second), base.Add(time.Minute), metric.AggSum, 70, 3)
-	assertMetricAggregate(t, s, MetricTrafficDown, report.UUID, base.Add(-time.Second), base.Add(time.Minute), metric.AggSum, 90, 3)
+	assertMetricAggregate(t, s, MetricTrafficUp, report.UUID, base.Add(-time.Second), base.Add(time.Minute), AggSum, 70, 3)
+	assertMetricAggregate(t, s, MetricTrafficDown, report.UUID, base.Add(-time.Second), base.Add(time.Minute), AggSum, 90, 3)
 
-	gpuPoints, err := s.Query(ctx, metric.Query{
+	gpuRecords, err := GetGPURecordsByClientAndTime(ctx, report.UUID, base.Add(-time.Second), base.Add(time.Minute))
+	if err != nil {
+		t.Fatalf("query GPU records: %v", err)
+	}
+	if len(gpuRecords) != 3 || gpuRecords[2].Temperature != 55.25 {
+		t.Fatalf("unexpected GPU temperature records: %#v", gpuRecords)
+	}
+
+	gpuPoints, err := s.Query(ctx, Query{
 		MetricName: MetricGPUDeviceUsage,
 		EntityID:   report.UUID,
 		Start:      base.Add(-time.Second),
 		End:        base.Add(time.Minute),
 		Tags:       map[string]string{"device_index": "0"},
-		Order:      metric.OrderAsc,
+		Order:      OrderAsc,
 	})
 	if err != nil {
 		t.Fatalf("query GPU points: %v", err)
@@ -253,7 +336,7 @@ func TestWriteReportSkipsMetricsWithoutAgentData(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("write report: %v", err)
 	}
-	points, err := s.Query(ctx, metric.Query{
+	points, err := s.Query(ctx, Query{
 		MetricName: MetricGPU, EntityID: "node-without-gpu",
 		Start: timestamp.Add(-time.Second), End: timestamp.Add(time.Second),
 	})
@@ -294,12 +377,12 @@ func TestReportBatcherFlushesQueuedReports(t *testing.T) {
 	if _, err := WriteReport(ctx, second); err != nil {
 		t.Fatalf("queue second report: %v", err)
 	}
-	points, err := s.Query(ctx, metric.Query{
+	points, err := s.Query(ctx, Query{
 		MetricName: MetricCPU,
 		EntityID:   first.UUID,
 		Start:      base.Add(-time.Second),
 		End:        base.Add(time.Minute),
-		Order:      metric.OrderAsc,
+		Order:      OrderAsc,
 	})
 	if err != nil {
 		t.Fatalf("query before flush: %v", err)
@@ -314,7 +397,7 @@ func TestReportBatcherFlushesQueuedReports(t *testing.T) {
 	assertMetricValues(t, s, MetricCPU, first.UUID, base.Add(-time.Second), base.Add(time.Minute), []float64{10, 20})
 	assertMetricValues(t, s, MetricTrafficUp, first.UUID, base.Add(-time.Second), base.Add(time.Minute), []float64{0, 50})
 	assertMetricValues(t, s, MetricTrafficDown, first.UUID, base.Add(-time.Second), base.Add(time.Minute), []float64{0, 60})
-	assertMetricAggregate(t, s, MetricCPU, first.UUID, base.Add(-time.Second), base.Add(time.Minute), metric.AggAvg, 15, 2)
+	assertMetricAggregate(t, s, MetricCPU, first.UUID, base.Add(-time.Second), base.Add(time.Minute), AggAvg, 15, 2)
 }
 
 func TestPingBatcherFlushesLatencyAndLossTogether(t *testing.T) {
@@ -340,7 +423,7 @@ func TestPingBatcherFlushesLatencyAndLossTogether(t *testing.T) {
 	}
 
 	for _, name := range []string{MetricPingLatency, MetricPingLoss} {
-		points, err := s.Query(ctx, metric.Query{
+		points, err := s.Query(ctx, Query{
 			MetricName: name,
 			EntityID:   "ping-node",
 			Start:      base.Add(-time.Second),
@@ -358,13 +441,13 @@ func TestPingBatcherFlushesLatencyAndLossTogether(t *testing.T) {
 		t.Fatalf("flush ping batch: %v", err)
 	}
 
-	latency, err := s.Query(ctx, metric.Query{
+	latency, err := s.Query(ctx, Query{
 		MetricName: MetricPingLatency,
 		EntityID:   "ping-node",
 		Tags:       map[string]string{"task_id": "7"},
 		Start:      base.Add(-time.Second),
 		End:        base.Add(2 * time.Minute),
-		Order:      metric.OrderAsc,
+		Order:      OrderAsc,
 	})
 	if err != nil {
 		t.Fatalf("query flushed latency points: %v", err)
@@ -373,13 +456,13 @@ func TestPingBatcherFlushesLatencyAndLossTogether(t *testing.T) {
 		t.Fatalf("latency points = %#v, want both original samples", latency)
 	}
 
-	loss, err := s.Query(ctx, metric.Query{
+	loss, err := s.Query(ctx, Query{
 		MetricName: MetricPingLoss,
 		EntityID:   "ping-node",
 		Tags:       map[string]string{"task_id": "7"},
 		Start:      base.Add(-time.Second),
 		End:        base.Add(2 * time.Minute),
-		Order:      metric.OrderAsc,
+		Order:      OrderAsc,
 	})
 	if err != nil {
 		t.Fatalf("query flushed loss points: %v", err)
@@ -445,7 +528,7 @@ func TestRecordReconstructionUsesMetricSpecificAggregation(t *testing.T) {
 	s := useReportTestStore(t, nil)
 	base := time.Now().UTC().Truncate(time.Minute)
 	entityID := "node-aggregation"
-	points := []metric.Point{
+	points := []Point{
 		{MetricName: MetricCPU, EntityID: entityID, Timestamp: base.Add(time.Second), Value: 10},
 		{MetricName: MetricCPU, EntityID: entityID, Timestamp: base.Add(2 * time.Second), Value: 30},
 		{MetricName: MetricNetTotalUp, EntityID: entityID, Timestamp: base.Add(time.Second), Value: 100},
@@ -593,19 +676,19 @@ func TestWriteReportRestoresTBScaleCountersFromStore(t *testing.T) {
 		t.Fatalf("write first report: %v", err)
 	}
 
-	restoredUp, hasUp, err := latestReportCounter(ctx, s, MetricNetTotalUp, report.UUID, now)
+	restoredUp, hasUp, err := s.LatestBefore(ctx, MetricNetTotalUp, report.UUID, now)
 	if err != nil {
 		t.Fatalf("restore upload counter: %v", err)
 	}
-	if !hasUp || restoredUp != report.Network.TotalUp {
-		t.Fatalf("restored upload counter = %d (has=%v), want %d", restoredUp, hasUp, report.Network.TotalUp)
+	if !hasUp || int64(restoredUp.Value) != report.Network.TotalUp {
+		t.Fatalf("restored upload counter = %v (has=%v), want %d", restoredUp.Value, hasUp, report.Network.TotalUp)
 	}
-	restoredDown, hasDown, err := latestReportCounter(ctx, s, MetricNetTotalDown, report.UUID, now)
+	restoredDown, hasDown, err := s.LatestBefore(ctx, MetricNetTotalDown, report.UUID, now)
 	if err != nil {
 		t.Fatalf("restore download counter: %v", err)
 	}
-	if !hasDown || restoredDown != report.Network.TotalDown {
-		t.Fatalf("restored download counter = %d (has=%v), want %d", restoredDown, hasDown, report.Network.TotalDown)
+	if !hasDown || int64(restoredDown.Value) != report.Network.TotalDown {
+		t.Fatalf("restored download counter = %v (has=%v), want %d", restoredDown.Value, hasDown, report.Network.TotalDown)
 	}
 
 	if _, err := s.Compact(ctx, now); err != nil {
@@ -715,7 +798,7 @@ func TestWriteReportNormalizesReceiveTimeToUTC(t *testing.T) {
 	if !saved.UpdatedAt.Equal(receiveTime) || saved.UpdatedAt.Location() != time.UTC {
 		t.Fatalf("saved receive time = %s (%s), want UTC", saved.UpdatedAt, saved.UpdatedAt.Location())
 	}
-	points, err := s.Query(ctx, metric.Query{
+	points, err := s.Query(ctx, Query{
 		MetricName: MetricCPU,
 		EntityID:   report.UUID,
 		Start:      receiveTime.Add(-time.Nanosecond),
@@ -729,14 +812,14 @@ func TestWriteReportNormalizesReceiveTimeToUTC(t *testing.T) {
 	}
 }
 
-func assertMetricValues(t *testing.T, s *metric.Store, metricName, entityID string, start, end time.Time, want []float64) {
+func assertMetricValues(t *testing.T, s *Store, metricName, entityID string, start, end time.Time, want []float64) {
 	t.Helper()
-	points, err := s.Query(context.Background(), metric.Query{
+	points, err := s.Query(context.Background(), Query{
 		MetricName: metricName,
 		EntityID:   entityID,
 		Start:      start,
 		End:        end,
-		Order:      metric.OrderAsc,
+		Order:      OrderAsc,
 	})
 	if err != nil {
 		t.Fatalf("query %s: %v", metricName, err)
@@ -751,12 +834,9 @@ func assertMetricValues(t *testing.T, s *metric.Store, metricName, entityID stri
 	}
 }
 
-func assertMetricAggregate(t *testing.T, s *metric.Store, metricName, entityID string, start, end time.Time, aggregation metric.Aggregation, want float64, wantCount int) {
+func assertMetricAggregate(t *testing.T, s *Store, metricName, entityID string, start, end time.Time, aggregation Aggregation, want float64, wantCount int) {
 	t.Helper()
-	points, err := s.Series(context.Background(), metric.AggregateQuery{
-		Query:       metric.Query{MetricName: metricName, EntityID: entityID, Start: start, End: end},
-		Aggregation: aggregation, Interval: time.Minute, PreserveSeries: true,
-	}, end)
+	points, err := s.Series(context.Background(), Query{MetricName: metricName, EntityID: entityID, Start: start, End: end}, aggregation, time.Minute, true, end)
 	if err != nil {
 		t.Fatalf("aggregate %s: %v", metricName, err)
 	}

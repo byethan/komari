@@ -14,16 +14,15 @@ import (
 	"github.com/komari-monitor/komari/database"
 	"github.com/komari-monitor/komari/database/accounts"
 	"github.com/komari-monitor/komari/database/auditlog"
-	d_notification "github.com/komari-monitor/komari/database/notification"
 	"github.com/komari-monitor/komari/database/tasks"
 	"github.com/komari-monitor/komari/internal/config"
 	"github.com/komari-monitor/komari/internal/lifecycle"
 	"github.com/komari-monitor/komari/internal/metricstore"
 	"github.com/komari-monitor/komari/internal/plugin"
 	"github.com/komari-monitor/komari/internal/scheduler"
+	"github.com/komari-monitor/komari/internal/trafficledger"
 	"github.com/komari-monitor/komari/utils/geoip"
 	logger "github.com/komari-monitor/komari/utils/log"
-	"github.com/komari-monitor/komari/utils/messageSender"
 	"github.com/komari-monitor/komari/utils/notifier"
 	"github.com/komari-monitor/komari/web/api"
 	"github.com/komari-monitor/komari/web/oauth"
@@ -46,6 +45,9 @@ const (
 
 // StartBackground starts scheduled work after all stores are ready.
 func (a *App) StartBackground() error {
+	if err := notifier.RestoreTrafficAlerts(); err != nil {
+		logger.Errorf("notifier", "restore traffic alerts: %v", err)
+	}
 	registerScheduledWork()
 	a.addCleanup("scheduler", func(context.Context) error {
 		scheduler.StopAll()
@@ -67,7 +69,7 @@ func (a *App) registerReloadHandlers(cors *security.CorsController) {
 			}
 			logger.Infof("server", "Using %s as OIDC provider", oidcProvider.Name)
 			if err := oauth.LoadProvider(oidcProvider.Name, oidcProvider.Addition); err != nil {
-				auditlog.EventLog("error", fmt.Sprintf("Failed to load OIDC provider: %v", err))
+				auditlog.EventLog("error", fmt.Sprintf("Failed to load OIDC provider: provider=%s, error=%v", oidcProvider.Name, err))
 			}
 		}
 	})
@@ -76,9 +78,11 @@ func (a *App) registerReloadHandlers(cors *security.CorsController) {
 			go geoip.InitGeoIp()
 		}
 	})
-	a.reload.Register("message-sender", func(event config.ConfigEvent) {
-		if event.IsChanged(config.NotificationMethodKey) {
-			go messageSender.Initialize()
+	a.reload.Register("traffic-default-timezone", func(event config.ConfigEvent) {
+		if changed, timezone := config.IsChangedT[string](event, config.TrafficDefaultTimezoneKey); changed {
+			if err := trafficledger.SetDefaultTimezone(timezone); err != nil {
+				logger.Errorf("server", "Failed to refresh traffic ledger timezone: %v", err)
+			}
 		}
 	})
 	a.reload.Register("cors", func(event config.ConfigEvent) { cors.Update(event) })
@@ -104,6 +108,7 @@ func (a *App) BuildRouter() error {
 		logger.ErrorArgs("server", "Failed to load some plugins:", err)
 	}
 	a.addCleanup("plugins", func(context.Context) error { return plugin.CloseAll() })
+	a.addCleanup("apikeys-usage", func(ctx context.Context) error { return accounts.FlushAPIKeyUsage(ctx) })
 
 	a.registerReloadHandlers(cors)
 	a.reload.Start()
@@ -134,19 +139,27 @@ func (a *App) Run() error {
 		return fmt.Errorf("listen: %w", err)
 	case reason := <-lifecycle.RestartRequests():
 		logger.Infof("server", "Restarting service for %s", reason)
-		if err := a.Shutdown(); err != nil {
+		if err := a.shutdownWithReason("restart: " + string(reason)); err != nil {
 			logger.Errorf("server", "Cleanup before restart failed: %v", err)
 		}
 		return fmt.Errorf("%w: %s", ErrRestartRequested, reason)
 	case <-quit:
-		return a.Shutdown()
+		return a.shutdownWithReason("signal")
 	}
 }
 
 // Shutdown stops HTTP first, then releases registered resources in LIFO order.
 func (a *App) Shutdown() error {
+	return a.shutdownWithReason("")
+}
+
+func (a *App) shutdownWithReason(reason string) error {
 	if a.dbReady {
-		auditlog.Log("", "", "server is shutting down", "info")
+		msg := fmt.Sprintf("Server shutting down: addr=%s", a.listenAddr)
+		if reason != "" {
+			msg += ", reason=" + reason
+		}
+		auditlog.Log("", "", msg, "info")
 	}
 	httpCtx, cancelHTTP := context.WithTimeout(context.Background(), httpShutdownTimeout)
 	defer cancelHTTP()
@@ -163,7 +176,7 @@ func (a *App) Shutdown() error {
 
 func (a *App) onFatal(err error) {
 	if a.dbReady {
-		auditlog.Log("", "", "server encountered a fatal error: "+err.Error(), "error")
+		auditlog.Log("", "", fmt.Sprintf("Server encountered a fatal error: addr=%s, error=%v", a.listenAddr, err), "error")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), resourceCleanupTimeout)
 	defer cancel()
@@ -188,11 +201,15 @@ func registerScheduledWork() {
 	if err := tasks.ReloadPingSchedule(); err != nil {
 		logger.ErrorArgs("server", "Failed to reload ping schedule:", err)
 	}
-	if err := d_notification.ReloadLoadNotificationSchedule(); err != nil {
-		logger.ErrorArgs("server", "Failed to reload load notification schedule:", err)
-	}
 	if err := scheduler.AddFunc("records:cleanup", "@every 30m", cleanupScheduledData); err != nil {
 		logger.ErrorArgs("server", "Failed to add cleanup scheduled task:", err)
+	}
+	if err := scheduler.AddContextFunc("apikeys:flush", "@every 1m", true, func(ctx context.Context) {
+		if err := accounts.FlushAPIKeyUsage(ctx); err != nil {
+			logger.Errorf("server", "Failed to flush API key usage: %v", err)
+		}
+	}); err != nil {
+		logger.ErrorArgs("server", "Failed to add API key usage flush task:", err)
 	}
 	if err := scheduler.AddContextFunc("metrics:compact", "@every 5m", true, compactMetricStore); err != nil {
 		logger.ErrorArgs("server", "Failed to add metric compact scheduled task:", err)
@@ -203,7 +220,14 @@ func registerScheduledWork() {
 	if err := scheduler.AddFunc("notifier:traffic", "@every 1m", notifier.CheckTraffic); err != nil {
 		logger.ErrorArgs("server", "Failed to add traffic notification task:", err)
 	}
-	if err := scheduler.AddFunc("notifier:expire", "0 0 9 * * *", notifier.CheckExpireScheduledWork); err != nil {
+	if err := scheduler.AddContextFunc("traffic:flush", "@every 1m", true, func(ctx context.Context) {
+		if err := trafficledger.FlushDirty(ctx); err != nil {
+			logger.Errorf("server", "Failed to flush traffic ledger: %v", err)
+		}
+	}); err != nil {
+		logger.ErrorArgs("server", "Failed to add traffic ledger task:", err)
+	}
+	if err := scheduler.AddFunc("notifier:expire", "0 0 9 * * *", notifier.CheckExpire); err != nil {
 		logger.ErrorArgs("server", "Failed to add expire notification task:", err)
 	}
 }
