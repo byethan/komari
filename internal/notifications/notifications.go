@@ -6,12 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 
-	"github.com/komari-monitor/komari/database"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/managedconfig"
-	"github.com/komari-monitor/komari/utils/messageSender"
-	"github.com/komari-monitor/komari/utils/messageSender/javascript"
-	"github.com/komari-monitor/komari/utils/messageSender/webhook"
+	"github.com/byethan/komari/database"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/managedconfig"
+	"github.com/byethan/komari/utils/messageSender"
+	"github.com/byethan/komari/utils/messageSender/javascript"
+	"github.com/byethan/komari/utils/messageSender/webhook"
 )
 
 // Initialize registers the built-in channels and seeds their defaults.

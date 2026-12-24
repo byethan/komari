@@ -4,8 +4,8 @@ package loop
 import (
 	"github.com/Calcium-Ion/moejs"
 	upstream "github.com/Calcium-Ion/moejs/eventloop"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
-	"github.com/komari-monitor/komari/pkg/jsruntime/require"
+	"github.com/byethan/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/require"
 	"sync/atomic"
 	"time"
 )

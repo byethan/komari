@@ -6,8 +6,8 @@ import (
 	"github.com/Calcium-Ion/moejs"
 	"github.com/Calcium-Ion/moejs/engine"
 	"github.com/gorilla/websocket"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
-	"github.com/komari-monitor/komari/web/connection"
+	"github.com/byethan/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/web/connection"
 )
 
 // WebSocket hook kinds. wsConnect runs right after the upgrade and may deny

@@ -2,17 +2,17 @@ package net
 
 import (
 	"github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 )
 import (
 	"context"
 	"errors"
 	"fmt"
 	"github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/pkg/jsruntime/buffer"
-	"github.com/komari-monitor/komari/pkg/jsruntime/events"
-	"github.com/komari-monitor/komari/pkg/jsruntime/internal/bridge"
-	"github.com/komari-monitor/komari/pkg/jsruntime/internal/writequeue"
+	"github.com/byethan/komari/pkg/jsruntime/buffer"
+	"github.com/byethan/komari/pkg/jsruntime/events"
+	"github.com/byethan/komari/pkg/jsruntime/internal/bridge"
+	"github.com/byethan/komari/pkg/jsruntime/internal/writequeue"
 	"io"
 	"net"
 	"strconv"

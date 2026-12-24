@@ -1,8 +1,8 @@
 package github
 
 import (
-	"github.com/komari-monitor/komari/internal/ttlcache"
-	"github.com/komari-monitor/komari/web/oauth/factory"
+	"github.com/byethan/komari/internal/ttlcache"
+	"github.com/byethan/komari/web/oauth/factory"
 )
 
 func init() {

@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	logger "github.com/komari-monitor/komari/utils/log"
-	"github.com/komari-monitor/komari/web/api"
-	frontendpublic "github.com/komari-monitor/komari/web/public"
-	"github.com/komari-monitor/komari/web/security"
+	logger "github.com/byethan/komari/utils/log"
+	"github.com/byethan/komari/web/api"
+	frontendpublic "github.com/byethan/komari/web/public"
+	"github.com/byethan/komari/web/security"
 )
 
 type guideController interface {

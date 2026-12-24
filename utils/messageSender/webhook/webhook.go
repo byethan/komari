@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/komari-monitor/komari/utils/messageSender"
-	"github.com/komari-monitor/komari/utils/messageSender/outboundhttp"
+	"github.com/byethan/komari/utils/messageSender"
+	"github.com/byethan/komari/utils/messageSender/outboundhttp"
 )
 
 type WebhookSender struct {

@@ -7,13 +7,13 @@ import (
 	"path/filepath"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/internal/managedconfig"
-	"github.com/komari-monitor/komari/internal/metricstore"
-	logger "github.com/komari-monitor/komari/utils/log"
-	"github.com/komari-monitor/komari/web/public"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/internal/managedconfig"
+	"github.com/byethan/komari/internal/metricstore"
+	logger "github.com/byethan/komari/utils/log"
+	"github.com/byethan/komari/web/public"
 )
 
 func GetPublicInfo() (map[string]interface{}, error) {

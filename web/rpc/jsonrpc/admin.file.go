@@ -11,11 +11,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/database/clients"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/pkg/rpc"
-	"github.com/komari-monitor/komari/web/filemanager"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/database/clients"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/pkg/rpc"
+	"github.com/byethan/komari/web/filemanager"
 )
 
 func init() {

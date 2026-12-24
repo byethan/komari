@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/komari-monitor/komari/web/connection"
+	"github.com/byethan/komari/web/connection"
 )
 
 type discardResponseWriter struct {

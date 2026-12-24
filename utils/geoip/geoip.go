@@ -12,9 +12,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/internal/ttlcache"
-	logger "github.com/komari-monitor/komari/utils/log"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/internal/ttlcache"
+	logger "github.com/byethan/komari/utils/log"
 )
 
 type GeoInfo struct {

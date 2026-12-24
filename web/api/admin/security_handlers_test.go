@@ -10,12 +10,12 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/cmd/flags"
-	"github.com/komari-monitor/komari/database/accounts"
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/pkg/rpc"
-	"github.com/komari-monitor/komari/web/api"
+	"github.com/byethan/komari/cmd/flags"
+	"github.com/byethan/komari/database/accounts"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/pkg/rpc"
+	"github.com/byethan/komari/web/api"
 	"github.com/pquerna/otp/totp"
 )
 

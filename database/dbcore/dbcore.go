@@ -15,12 +15,12 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/komari-monitor/komari/cmd/flags"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/internal/migrations"
-	"github.com/komari-monitor/komari/internal/sqlitetune"
-	logger "github.com/komari-monitor/komari/utils/log"
+	"github.com/byethan/komari/cmd/flags"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/internal/migrations"
+	"github.com/byethan/komari/internal/sqlitetune"
+	logger "github.com/byethan/komari/utils/log"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )

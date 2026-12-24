@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/trafficledger"
-	"github.com/komari-monitor/komari/internal/ttlcache"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/trafficledger"
+	"github.com/byethan/komari/internal/ttlcache"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )

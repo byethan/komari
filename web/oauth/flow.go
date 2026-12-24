@@ -4,8 +4,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/komari-monitor/komari/internal/ttlcache"
-	"github.com/komari-monitor/komari/utils"
+	"github.com/byethan/komari/internal/ttlcache"
+	"github.com/byethan/komari/utils"
 )
 
 const (

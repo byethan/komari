@@ -17,7 +17,7 @@ func TestBuildTruncatedPprofSummaryHeap(t *testing.T) {
 		if i > 1 {
 			raw.WriteString("\n")
 		}
-		fmt.Fprintf(&raw, "1: 1024 [1: 1024] @ 0x%x\n#\t0x%x\tgithub.com/komari-monitor/komari/sample.Func%d+0x10\t/app/file.go:%d\n", i, i, i, i)
+		fmt.Fprintf(&raw, "1: 1024 [1: 1024] @ 0x%x\n#\t0x%x\tgithub.com/byethan/komari/sample.Func%d+0x10\t/app/file.go:%d\n", i, i, i, i)
 	}
 	// Simulate mid-line truncation inside an incomplete trailing entry
 	captured := raw.String() + "\n1: 512 [1: 512] @ 0xdead\n#\t0xincomplete_line"

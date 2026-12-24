@@ -3,13 +3,13 @@ package oauth
 import (
 	"encoding/json"
 	"fmt"
-	logger "github.com/komari-monitor/komari/utils/log"
+	logger "github.com/byethan/komari/utils/log"
 	"sync"
 
-	"github.com/komari-monitor/komari/database"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/web/oauth/factory"
+	"github.com/byethan/komari/database"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/web/oauth/factory"
 )
 
 var (

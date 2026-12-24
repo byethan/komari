@@ -9,7 +9,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/komari-monitor/komari/cmd/flags"
+	"github.com/byethan/komari/cmd/flags"
 )
 
 var maintenanceMu sync.Mutex

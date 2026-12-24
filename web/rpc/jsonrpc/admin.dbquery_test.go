@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/pkg/rpc"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/pkg/rpc"
 )
 
 func TestValidateReadOnlyQuerySQL(t *testing.T) {

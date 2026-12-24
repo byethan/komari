@@ -4,16 +4,16 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/pkg/rpc"
-	"github.com/komari-monitor/komari/web/api"
-	"github.com/komari-monitor/komari/web/api/admin"
-	"github.com/komari-monitor/komari/web/api/client"
-	public_api "github.com/komari-monitor/komari/web/api/public"
-	"github.com/komari-monitor/komari/web/api/terminal"
-	"github.com/komari-monitor/komari/web/filemanager"
-	"github.com/komari-monitor/komari/web/mcp"
-	"github.com/komari-monitor/komari/web/public"
-	jsonRpc "github.com/komari-monitor/komari/web/rpc/jsonrpc"
+	"github.com/byethan/komari/pkg/rpc"
+	"github.com/byethan/komari/web/api"
+	"github.com/byethan/komari/web/api/admin"
+	"github.com/byethan/komari/web/api/client"
+	public_api "github.com/byethan/komari/web/api/public"
+	"github.com/byethan/komari/web/api/terminal"
+	"github.com/byethan/komari/web/filemanager"
+	"github.com/byethan/komari/web/mcp"
+	"github.com/byethan/komari/web/public"
+	jsonRpc "github.com/byethan/komari/web/rpc/jsonrpc"
 )
 
 // Register binds all HTTP, WebSocket, JSON-RPC and static frontend routes.

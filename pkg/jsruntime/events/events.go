@@ -4,8 +4,8 @@ import (
 	_ "embed"
 	moe "github.com/Calcium-Ion/moejs"
 	e "github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
-	"github.com/komari-monitor/komari/pkg/jsruntime/require"
+	"github.com/byethan/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/require"
 )
 
 func Load(vm *moe.Runtime, module *e.Object) {

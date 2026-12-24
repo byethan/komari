@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/komari-monitor/komari/database/auditlog"
+	"github.com/byethan/komari/database/auditlog"
 )
 
 const maskedRedacted = "[REDACTED]"

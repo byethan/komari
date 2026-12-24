@@ -9,7 +9,7 @@ import (
 	"time"
 
 	moe "github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/pkg/jsruntime/loop"
+	"github.com/byethan/komari/pkg/jsruntime/loop"
 )
 
 var ErrExecutionTimeout = errors.New("JavaScript execution timeout")

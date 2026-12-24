@@ -8,8 +8,8 @@ import (
 	"github.com/Calcium-Ion/moejs"
 	"github.com/Calcium-Ion/moejs/engine"
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
-	"github.com/komari-monitor/komari/pkg/rpc"
+	"github.com/byethan/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/rpc"
 )
 
 // principalContextKey stays in sync with web/api/principal.go:

@@ -6,9 +6,9 @@ import (
 	"os"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/utils"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/utils"
 )
 
 // Bootstrap initializes the data directory, primary database, and settings.

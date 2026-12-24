@@ -32,12 +32,12 @@ import (
 
 	"github.com/Calcium-Ion/moejs"
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/scheduler"
-	"github.com/komari-monitor/komari/pkg/jsruntime"
-	"github.com/komari-monitor/komari/pkg/jsruntime/require"
-	"github.com/komari-monitor/komari/pkg/rpc"
-	"github.com/komari-monitor/komari/web/connection"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/scheduler"
+	"github.com/byethan/komari/pkg/jsruntime"
+	"github.com/byethan/komari/pkg/jsruntime/require"
+	"github.com/byethan/komari/pkg/rpc"
+	"github.com/byethan/komari/web/connection"
 )
 
 // DataDir is the on-disk root for installed plugins, mirroring the theme

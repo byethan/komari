@@ -15,12 +15,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/pkg/rpc"
-	"github.com/komari-monitor/komari/utils"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/pkg/rpc"
+	"github.com/byethan/komari/utils"
 	"gorm.io/gorm"
 )
 

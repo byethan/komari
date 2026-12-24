@@ -7,11 +7,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/clients"
-	v2 "github.com/komari-monitor/komari/protocol/v2"
-	"github.com/komari-monitor/komari/utils"
-	agent_runtime "github.com/komari-monitor/komari/web/agent"
-	"github.com/komari-monitor/komari/web/api"
+	"github.com/byethan/komari/database/clients"
+	v2 "github.com/byethan/komari/protocol/v2"
+	"github.com/byethan/komari/utils"
+	agent_runtime "github.com/byethan/komari/web/agent"
+	"github.com/byethan/komari/web/api"
 )
 
 func parseShellIntegrationQuery(raw string) bool {

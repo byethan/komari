@@ -1,11 +1,11 @@
 package auditlog
 
 import (
-	logger "github.com/komari-monitor/komari/utils/log"
+	logger "github.com/byethan/komari/utils/log"
 	"time"
 
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
 )
 
 func Log(ip, uuid, message, msgType string) {

@@ -7,7 +7,7 @@ import (
 	"strconv"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/web/api"
+	"github.com/byethan/komari/web/api"
 )
 
 const maxChunkRequestSize = ChunkSize + 1*1024*1024

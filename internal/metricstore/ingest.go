@@ -8,9 +8,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/komari-monitor/komari/database/models"
-	v2 "github.com/komari-monitor/komari/protocol/v2"
-	logger "github.com/komari-monitor/komari/utils/log"
+	"github.com/byethan/komari/database/models"
+	v2 "github.com/byethan/komari/protocol/v2"
+	logger "github.com/byethan/komari/utils/log"
 )
 
 type reportTrafficState struct {

@@ -2,18 +2,18 @@ package http
 
 import (
 	"github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 )
 import (
 	"bytes"
 	_ "embed"
 	"fmt"
 	"github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/pkg/jsruntime/buffer"
-	"github.com/komari-monitor/komari/pkg/jsruntime/events"
-	"github.com/komari-monitor/komari/pkg/jsruntime/httpbody"
-	"github.com/komari-monitor/komari/pkg/jsruntime/internal/bridge"
-	"github.com/komari-monitor/komari/pkg/jsruntime/require"
+	"github.com/byethan/komari/pkg/jsruntime/buffer"
+	"github.com/byethan/komari/pkg/jsruntime/events"
+	"github.com/byethan/komari/pkg/jsruntime/httpbody"
+	"github.com/byethan/komari/pkg/jsruntime/internal/bridge"
+	"github.com/byethan/komari/pkg/jsruntime/require"
 	"net"
 	"net/http"
 	"strconv"

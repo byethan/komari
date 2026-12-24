@@ -8,9 +8,9 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/accounts"
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
+	"github.com/byethan/komari/database/accounts"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
 )
 
 // create2FAUser inserts a user with an optional TOTP secret.

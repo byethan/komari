@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/komari-monitor/komari/web/connection"
+	"github.com/byethan/komari/web/connection"
 )
 
 // RecoverableSession describes a terminal session whose browser side has

@@ -14,11 +14,11 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/internal/metricstore"
-	appconfig "github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/web/api"
-	publicapi "github.com/komari-monitor/komari/web/api/public"
-	jsonrpc "github.com/komari-monitor/komari/web/rpc/jsonrpc"
+	"github.com/byethan/komari/internal/metricstore"
+	appconfig "github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/web/api"
+	publicapi "github.com/byethan/komari/web/api/public"
+	jsonrpc "github.com/byethan/komari/web/rpc/jsonrpc"
 )
 
 const (

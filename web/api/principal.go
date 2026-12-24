@@ -7,9 +7,9 @@ package api
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/accounts"
-	"github.com/komari-monitor/komari/database/clients"
-	"github.com/komari-monitor/komari/pkg/rpc"
+	"github.com/byethan/komari/database/accounts"
+	"github.com/byethan/komari/database/clients"
+	"github.com/byethan/komari/pkg/rpc"
 )
 
 // principalContextKey 是 principal 在 gin.Context 中的存储键。

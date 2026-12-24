@@ -1,9 +1,9 @@
 package factory
 
 import (
-	logger "github.com/komari-monitor/komari/utils/log"
+	logger "github.com/byethan/komari/utils/log"
 
-	"github.com/komari-monitor/komari/utils/item"
+	"github.com/byethan/komari/utils/item"
 )
 
 var (

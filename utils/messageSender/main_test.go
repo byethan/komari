@@ -4,8 +4,8 @@ import (
 	"os"
 	"testing"
 
-	"github.com/komari-monitor/komari/cmd/flags"
-	"github.com/komari-monitor/komari/database/dbcore"
+	"github.com/byethan/komari/cmd/flags"
+	"github.com/byethan/komari/database/dbcore"
 )
 
 func TestMain(m *testing.M) {

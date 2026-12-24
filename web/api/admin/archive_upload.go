@@ -7,12 +7,12 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/plugin"
-	logger "github.com/komari-monitor/komari/utils/log"
-	"github.com/komari-monitor/komari/web/backup"
-	"github.com/komari-monitor/komari/web/upload"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/plugin"
+	logger "github.com/byethan/komari/utils/log"
+	"github.com/byethan/komari/web/backup"
+	"github.com/byethan/komari/web/upload"
 )
 
 func NewArchiveUploadHandler() *upload.Handler {

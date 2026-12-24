@@ -20,13 +20,13 @@ import (
 	"github.com/Calcium-Ion/moejs/engine"
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/pkg/jsruntime"
-	"github.com/komari-monitor/komari/pkg/jsruntime/httpbody"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
-	"github.com/komari-monitor/komari/pkg/jsruntime/require"
-	"github.com/komari-monitor/komari/pkg/rpc"
-	"github.com/komari-monitor/komari/web/api"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/pkg/jsruntime"
+	"github.com/byethan/komari/pkg/jsruntime/httpbody"
+	"github.com/byethan/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/require"
+	"github.com/byethan/komari/pkg/rpc"
+	"github.com/byethan/komari/web/api"
 )
 
 // registerServerModule registers the "server" native module for one plugin

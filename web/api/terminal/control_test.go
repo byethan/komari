@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	v2 "github.com/komari-monitor/komari/protocol/v2"
-	agent_runtime "github.com/komari-monitor/komari/web/agent"
-	"github.com/komari-monitor/komari/web/connection"
+	v2 "github.com/byethan/komari/protocol/v2"
+	agent_runtime "github.com/byethan/komari/web/agent"
+	"github.com/byethan/komari/web/connection"
 )
 
 // newControlPair wires a real server/client WebSocket pair so the control

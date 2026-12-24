@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/config"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/config"
 )
 
 func TestParseTemplateFormatsEventTimeInLocalTimezone(t *testing.T) {

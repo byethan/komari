@@ -12,11 +12,11 @@ import (
 
 	moejs "github.com/Calcium-Ion/moejs"
 	"github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/pkg/jsruntime/events"
-	"github.com/komari-monitor/komari/pkg/jsruntime/internal/bridge"
-	"github.com/komari-monitor/komari/pkg/jsruntime/loop"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
-	"github.com/komari-monitor/komari/pkg/jsruntime/require"
+	"github.com/byethan/komari/pkg/jsruntime/events"
+	"github.com/byethan/komari/pkg/jsruntime/internal/bridge"
+	"github.com/byethan/komari/pkg/jsruntime/loop"
+	"github.com/byethan/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/require"
 )
 
 // blockedListener returns a loopback TCP listener with a one-connection

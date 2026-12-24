@@ -4,11 +4,11 @@ import (
 	"errors"
 	"os"
 
-	appserver "github.com/komari-monitor/komari/internal/server"
-	logger "github.com/komari-monitor/komari/utils/log"
-	frontendpublic "github.com/komari-monitor/komari/web/public"
+	appserver "github.com/byethan/komari/internal/server"
+	logger "github.com/byethan/komari/utils/log"
+	frontendpublic "github.com/byethan/komari/web/public"
 
-	"github.com/komari-monitor/komari/cmd/flags"
+	"github.com/byethan/komari/cmd/flags"
 	"github.com/spf13/cobra"
 )
 

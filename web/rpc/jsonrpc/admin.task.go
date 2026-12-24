@@ -3,9 +3,9 @@ package jsonrpc
 import (
 	"context"
 
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/database/tasks"
-	"github.com/komari-monitor/komari/pkg/rpc"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/database/tasks"
+	"github.com/byethan/komari/pkg/rpc"
 )
 
 // admin.task.go

@@ -3,9 +3,9 @@ package main
 import (
 	"log/slog"
 
-	"github.com/komari-monitor/komari/cmd"
-	"github.com/komari-monitor/komari/utils"
-	logger "github.com/komari-monitor/komari/utils/log"
+	"github.com/byethan/komari/cmd"
+	"github.com/byethan/komari/utils"
+	logger "github.com/byethan/komari/utils/log"
 )
 
 func main() {

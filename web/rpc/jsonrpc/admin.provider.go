@@ -4,13 +4,13 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/komari-monitor/komari/database"
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/pkg/rpc"
-	"github.com/komari-monitor/komari/web/oauth"
-	oauthfactory "github.com/komari-monitor/komari/web/oauth/factory"
+	"github.com/byethan/komari/database"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/pkg/rpc"
+	"github.com/byethan/komari/web/oauth"
+	oauthfactory "github.com/byethan/komari/web/oauth/factory"
 )
 
 // admin.provider.go

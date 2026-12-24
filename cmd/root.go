@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/komari-monitor/komari/cmd/flags"
+	"github.com/byethan/komari/cmd/flags"
 
 	"github.com/spf13/cobra"
 )
@@ -21,7 +21,7 @@ var RootCmd = &cobra.Command{
 	Use:   "Komari",
 	Short: "Komari is a simple server monitoring tool",
 	Long: `Komari is a simple server monitoring tool. 
-Made by Akizon77 with love.`,
+Maintained by byethan. Based on Komari by Akizon77.`,
 	Run: func(cmd *cobra.Command, args []string) {
 		cmd.SetArgs([]string{"server"})
 		cmd.Execute()

@@ -4,11 +4,11 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/internal/notifications"
-	"github.com/komari-monitor/komari/utils/geoip"
-	logger "github.com/komari-monitor/komari/utils/log"
-	"github.com/komari-monitor/komari/web/oauth"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/internal/notifications"
+	"github.com/byethan/komari/utils/geoip"
+	logger "github.com/byethan/komari/utils/log"
+	"github.com/byethan/komari/web/oauth"
 )
 
 // InitProviders initializes providers needed by the normal application.

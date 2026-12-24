@@ -1,17 +1,13 @@
 name: Publish self-hosted Komari image
 
 on:
+  pull_request:
   workflow_dispatch:
     inputs:
-      frontend_ref:
-        description: komari-monitor/komari-web full commit SHA (1.7.0)
-        required: true
-        default: "fe1aeea8c517abcfba3fa4a968f777b7e2cc1ac8"
-        type: string
       image_tag:
-        description: GHCR image tag to publish
+        description: New release version (X.Y.Z)
         required: true
-        default: "1.7.0-byethan.2"
+        default: "1.7.1"
         type: string
 
 permissions:
@@ -29,22 +25,13 @@ env:
 
 jobs:
   build-binaries:
-    if: github.ref == 'refs/heads/main'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
+    outputs:
+      frontend_sha: ${{ steps.lock.outputs.sha }}
     name: Build Linux binaries
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Validate build inputs
-        env:
-          FRONTEND_REF: ${{ inputs.frontend_ref }}
-          IMAGE_TAG: ${{ inputs.image_tag }}
-        run: |
-          [[ "$FRONTEND_REF" =~ ^[a-f0-9]{40}$ ]] || exit 1
-          if [[ ! "$IMAGE_TAG" =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$ ]]; then
-            echo "Invalid Docker image tag: $IMAGE_TAG" >&2
-            exit 1
-          fi
-
       - name: Check out selected server source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -54,11 +41,26 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: Validate release and dashboard lock
+        id: lock
+        env:
+          VERSION: ${{ inputs.image_tag || '0.0.0' }}
+        run: |
+          set -euo pipefail
+          ref=$(cat server/frontend.lock)
+          [[ "$ref" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          echo "sha=$ref" >> "$GITHUB_OUTPUT"
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            existing=$(git ls-remote --tags "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$VERSION")
+            test -z "$existing"
+          fi
+
       - name: Check out selected frontend source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          repository: komari-monitor/komari-web
-          ref: ${{ inputs.frontend_ref }}
+          repository: byethan/komari-web
+          ref: ${{ steps.lock.outputs.sha }}
           path: frontend
           fetch-depth: 1
           persist-credentials: false
@@ -70,36 +72,15 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
 
-      - name: Build pinned frontend
-        working-directory: frontend
-        run: |
-          set -euxo pipefail
-          npm ci --include=dev
-          npm run build
-
-      - name: Embed frontend into server source
-        run: |
-          set -euxo pipefail
-          theme=server/web/public/defaultTheme
-          mkdir -p "$theme"
-          test -s frontend/dist/index.html
-          cp frontend/komari-theme.json "$theme/"
-          if grep -q 'go:embed defaultTheme/dist.tar.zst' server/web/public/public.go; then
-            tar -C frontend/dist -cf - . | zstd -19 -T0 -q -f -o "$theme/dist.tar.zst"
-            zstd -t "$theme/dist.tar.zst"
-          else
-            mkdir -p "$theme/dist"
-            cp -R frontend/dist/. "$theme/dist/"
-          fi
-          if [ -f frontend/preview.png ]; then
-            cp frontend/preview.png "$theme/"
-          fi
-
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
+
+      - name: Build pinned frontend
+        working-directory: server
+        run: bash scripts/prepare-web.sh ../frontend
 
       - name: Verify Go modules and tests
         working-directory: server
@@ -123,13 +104,13 @@ jobs:
       - name: Build static amd64 and arm64 binaries
         working-directory: server
         env:
-          VERSION: ${{ inputs.image_tag }}
+          VERSION: ${{ inputs.image_tag || '0.0.0' }}
           CGO_ENABLED: "1"
           GIN_MODE: release
         run: |
           set -euxo pipefail
           version_hash="$(git rev-parse HEAD)"
-          ldflags="-s -w -X github.com/komari-monitor/komari/utils.CurrentVersion=${VERSION} -X github.com/komari-monitor/komari/utils.VersionHash=${version_hash}"
+          ldflags="-s -w -X github.com/byethan/komari/utils.CurrentVersion=${VERSION} -X github.com/byethan/komari/utils.VersionHash=${version_hash}"
 
           GOOS=linux GOARCH=amd64 CC="zig cc -target x86_64-linux-musl" \
             go build -trimpath -tags "nomsgpack sqlite_omit_load_extension" -ldflags="$ldflags" -o komari-linux-amd64 .
@@ -146,12 +127,14 @@ jobs:
           path: |
             server/komari-linux-amd64
             server/komari-linux-arm64
+            server/web/public/defaultTheme/LICENSE
           if-no-files-found: error
           retention-days: 1
 
   publish-image:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     permissions:
-      contents: read
+      contents: write
       packages: write
     name: Publish multi-architecture image
     needs: build-binaries
@@ -182,6 +165,7 @@ jobs:
           set -euxo pipefail
           test -s server/komari-linux-amd64
           test -s server/komari-linux-arm64
+          test -s server/web/public/defaultTheme/LICENSE
           test -f server/Dockerfile
 
       - name: Smoke test the unprivileged image
@@ -226,16 +210,29 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ inputs.image_tag }}
           labels: |
-            io.komari.frontend.revision=${{ inputs.frontend_ref }}
+            io.komari.frontend.revision=${{ needs.build-binaries.outputs.frontend_sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ inputs.image_tag }}
             org.opencontainers.image.revision=${{ steps.source.outputs.sha }}
           provenance: mode=max
           sbom: true
 
-      - name: Write build summary
+      - name: Publish verified release files
+        working-directory: server
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.image_tag }}
+          IMAGE_DIGEST: ${{ steps.image.outputs.digest }}
+          FRONTEND_SHA: ${{ needs.build-binaries.outputs.frontend_sha }}
         run: |
-          echo "### Published image" >> "$GITHUB_STEP_SUMMARY"
-          echo '```text' >> "$GITHUB_STEP_SUMMARY"
-          echo "${REGISTRY}/${IMAGE_NAME}:${{ inputs.image_tag }}@${{ steps.image.outputs.digest }}" >> "$GITHUB_STEP_SUMMARY"
-          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          set -euo pipefail
+          [[ "$IMAGE_DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          printf '%s\n' "ghcr.io/$GITHUB_REPOSITORY:$VERSION@$IMAGE_DIGEST" "Frontend $FRONTEND_SHA" > image.txt
+          cp web/public/defaultTheme/LICENSE LICENSE.frontend
+          tar -czf notices.tar.gz LICENSE NOTICE LICENSE.frontend pkg/jsruntime/*/LICENSE pkg/jsruntime/*/NOTICE
+          files=(komari-linux-amd64 komari-linux-arm64 install-komari.sh image.txt notices.tar.gz)
+          sha256sum "${files[@]}" > SHA256SUMS
+          sha256sum -c SHA256SUMS
+          gh release create "$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Komari $VERSION" --notes-file image.txt SHA256SUMS "${files[@]}"
+          cat image.txt >> "$GITHUB_STEP_SUMMARY"

@@ -9,10 +9,10 @@ import (
 
 	"github.com/Calcium-Ion/moejs"
 	"github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/pkg/jsruntime"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
-	"github.com/komari-monitor/komari/utils/messageSender"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/pkg/jsruntime"
+	"github.com/byethan/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/utils/messageSender"
 )
 
 // registerNotificationChannel registers one channel owned by a plugin. The

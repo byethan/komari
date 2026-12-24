@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/komari-monitor/komari/pkg/rpc"
+	"github.com/byethan/komari/pkg/rpc"
 )
 
 type mcpTool struct {

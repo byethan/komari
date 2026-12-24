@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/database/clients"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/config"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/database/clients"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/config"
 )
 
 // SendNotification 是通知发送的统一实现：解析事件中的客户端 UUID（外部传入可只含

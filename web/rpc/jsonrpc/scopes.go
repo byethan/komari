@@ -1,6 +1,6 @@
 package jsonrpc
 
-import "github.com/komari-monitor/komari/pkg/rpc"
+import "github.com/byethan/komari/pkg/rpc"
 
 func init() {
 	registerScopes(rpc.ScopeNodesRead,

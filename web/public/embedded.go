@@ -12,7 +12,7 @@ import (
 	"unsafe"
 
 	"github.com/klauspost/compress/zstd"
-	"github.com/komari-monitor/komari/utils"
+	"github.com/byethan/komari/utils"
 )
 
 const distStampFile = ".dist-stamp"

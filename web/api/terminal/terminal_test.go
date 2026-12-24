@@ -4,7 +4,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/komari-monitor/komari/cmd/flags"
+	"github.com/byethan/komari/cmd/flags"
 )
 
 func TestMain(m *testing.M) {

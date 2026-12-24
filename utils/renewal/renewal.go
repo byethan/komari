@@ -4,13 +4,13 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/database/clients"
-	"github.com/komari-monitor/komari/database/models"
-	messageevent "github.com/komari-monitor/komari/database/models/messageEvent"
-	"github.com/komari-monitor/komari/pkg/timeutil"
-	"github.com/komari-monitor/komari/utils/messageSender"
-	agent_runtime "github.com/komari-monitor/komari/web/agent"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/database/clients"
+	"github.com/byethan/komari/database/models"
+	messageevent "github.com/byethan/komari/database/models/messageEvent"
+	"github.com/byethan/komari/pkg/timeutil"
+	"github.com/byethan/komari/utils/messageSender"
+	agent_runtime "github.com/byethan/komari/web/agent"
 )
 
 func CheckAndAutoRenewal(client models.Client) {

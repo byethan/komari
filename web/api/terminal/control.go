@@ -3,7 +3,7 @@ package terminal
 import (
 	"encoding/json"
 
-	"github.com/komari-monitor/komari/web/connection"
+	"github.com/byethan/komari/web/connection"
 )
 
 // 终端 WebSocket 的文本帧协议（本文件是唯一权威定义）。

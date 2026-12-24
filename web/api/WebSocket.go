@@ -11,9 +11,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/gorilla/websocket"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/web/connection"
-	"github.com/komari-monitor/komari/web/security"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/web/connection"
+	"github.com/byethan/komari/web/security"
 )
 
 type WebSocketUpgradeOption func(*websocket.Upgrader)

@@ -1,6 +1,6 @@
 package jsonrpc
 
-import "github.com/komari-monitor/komari/database/models"
+import "github.com/byethan/komari/database/models"
 
 // visiblePingRecords filters before any public aggregation or sampling.
 func visiblePingRecords(records []models.PingRecord, hidden map[string]bool) []models.PingRecord {

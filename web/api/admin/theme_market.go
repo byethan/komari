@@ -14,18 +14,17 @@ import (
 	"sync"
 	"time"
 
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/web/api"
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/web/api"
 )
 
 const (
-	defaultThemeMarketURL = "https://raw.githubusercontent.com/komari-monitor/theme-market/main/v1.json"
-	marketCatalogMaxSize  = 2 << 20
-	marketPackageMaxSize  = 100 << 20
-	marketCacheTTL        = 10 * time.Minute
+	marketCatalogMaxSize = 2 << 20
+	marketPackageMaxSize = 100 << 20
+	marketCacheTTL       = 10 * time.Minute
 )
 
 type ThemeMarketSource struct {
@@ -73,17 +72,9 @@ var themeMarketCache = struct {
 	items map[string]cachedThemeMarketCatalog
 }{items: make(map[string]cachedThemeMarketCatalog)}
 
-func defaultThemeMarketSources() []ThemeMarketSource {
-	return []ThemeMarketSource{{
-		ID:      "official",
-		Name:    "Komari Official",
-		URL:     defaultThemeMarketURL,
-		Enabled: true,
-	}}
-}
-
+// Catalogs are opt-in. A saved source remains entirely under the operator's control.
 func getThemeMarketSources() ([]ThemeMarketSource, error) {
-	return config.GetAs[[]ThemeMarketSource](config.ThemeMarketSourcesKey, defaultThemeMarketSources())
+	return config.GetAs[[]ThemeMarketSource](config.ThemeMarketSourcesKey, []ThemeMarketSource{})
 }
 
 func saveThemeMarketSources(sources []ThemeMarketSource) error {

@@ -5,10 +5,10 @@ import (
 	"slices"
 	"sort"
 
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/metricstore"
-	"github.com/komari-monitor/komari/utils"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/metricstore"
+	"github.com/byethan/komari/utils"
 	"gorm.io/gorm"
 )
 

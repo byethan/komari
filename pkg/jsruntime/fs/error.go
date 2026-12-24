@@ -4,7 +4,7 @@ import (
 	"errors"
 	"github.com/Calcium-Ion/moejs"
 	"github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 	"io/fs"
 	"os"
 	"strings"

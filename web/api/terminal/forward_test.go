@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
 )
 
 // TestLegacyAgentIgnoresUnknownMessages documents why the protocol needs no

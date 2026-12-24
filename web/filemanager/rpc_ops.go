@@ -17,8 +17,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
-	logger "github.com/komari-monitor/komari/utils/log"
-	"github.com/komari-monitor/komari/web/api"
+	logger "github.com/byethan/komari/utils/log"
+	"github.com/byethan/komari/web/api"
 )
 
 func generateTransferTokenSecret() (string, error) {

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/internal/plugin"
-	"github.com/komari-monitor/komari/pkg/rpc"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/internal/plugin"
+	"github.com/byethan/komari/pkg/rpc"
 )
 
 func init() {

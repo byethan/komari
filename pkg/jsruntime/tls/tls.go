@@ -2,7 +2,7 @@ package tlsmodule
 
 import (
 	"github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 )
 import (
 	"context"
@@ -10,9 +10,9 @@ import (
 	"crypto/x509"
 	"fmt"
 	"github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/pkg/jsruntime/events"
-	"github.com/komari-monitor/komari/pkg/jsruntime/internal/bridge"
-	netmodule "github.com/komari-monitor/komari/pkg/jsruntime/net"
+	"github.com/byethan/komari/pkg/jsruntime/events"
+	"github.com/byethan/komari/pkg/jsruntime/internal/bridge"
+	netmodule "github.com/byethan/komari/pkg/jsruntime/net"
 	"net"
 	"strconv"
 )

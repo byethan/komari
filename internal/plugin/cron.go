@@ -6,8 +6,8 @@ import (
 	"sync/atomic"
 
 	"github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/internal/scheduler"
-	"github.com/komari-monitor/komari/pkg/jsruntime"
+	"github.com/byethan/komari/internal/scheduler"
+	"github.com/byethan/komari/pkg/jsruntime"
 )
 
 // cronJobSeq gives every registered cron job a process-unique id. Job names

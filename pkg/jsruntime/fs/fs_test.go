@@ -6,7 +6,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/komari-monitor/komari/pkg/jsruntime/internal/bridge"
+	"github.com/byethan/komari/pkg/jsruntime/internal/bridge"
 )
 
 // TestRegisterFileConcurrentResourceClose covers OBS-3 without touching the VM.

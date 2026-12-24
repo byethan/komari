@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"math"
 
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	v2 "github.com/komari-monitor/komari/protocol/v2"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	v2 "github.com/byethan/komari/protocol/v2"
 )
 
 func GetClientUUIDByToken(token string) (string, error) {

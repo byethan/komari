@@ -11,9 +11,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/komari-monitor/komari/database"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/managedconfig"
+	"github.com/byethan/komari/database"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/managedconfig"
 	"gorm.io/gorm"
 )
 

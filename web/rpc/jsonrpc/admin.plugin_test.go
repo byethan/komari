@@ -7,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/komari-monitor/komari/cmd/flags"
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/plugin"
-	"github.com/komari-monitor/komari/pkg/rpc"
+	"github.com/byethan/komari/cmd/flags"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/plugin"
+	"github.com/byethan/komari/pkg/rpc"
 )
 
 // TestMain wires a shared in-memory SQLite database for tests that read and

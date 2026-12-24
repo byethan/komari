@@ -2,7 +2,7 @@ package loop
 
 import (
 	"github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 	"sync/atomic"
 	"testing"
 	"time"

@@ -1,17 +1,17 @@
 package notifier
 
 import (
-	logger "github.com/komari-monitor/komari/utils/log"
+	logger "github.com/byethan/komari/utils/log"
 	"sync"
 	"time"
 
-	"github.com/komari-monitor/komari/database/clients"
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	messageevent "github.com/komari-monitor/komari/database/models/messageEvent"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/utils/messageSender"
-	"github.com/komari-monitor/komari/utils/renewal"
+	"github.com/byethan/komari/database/clients"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	messageevent "github.com/byethan/komari/database/models/messageEvent"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/utils/messageSender"
+	"github.com/byethan/komari/utils/renewal"
 )
 
 // notificationState 保存单个客户端的通知状态。

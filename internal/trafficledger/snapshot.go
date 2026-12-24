@@ -3,7 +3,7 @@ package trafficledger
 import (
 	"time"
 
-	"github.com/komari-monitor/komari/database/models"
+	"github.com/byethan/komari/database/models"
 	"gorm.io/gorm"
 )
 

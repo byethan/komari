@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 )
 
 func (m *Module) initNextTickScheduler(vm *moejs.Runtime) error {

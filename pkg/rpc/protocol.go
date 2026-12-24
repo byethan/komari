@@ -9,7 +9,7 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/komari-monitor/komari/database/models"
+	"github.com/byethan/komari/database/models"
 )
 
 const RPC_VERSION = "2.0"

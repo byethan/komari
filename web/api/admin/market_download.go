@@ -11,7 +11,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/komari-monitor/komari/internal/config"
+	"github.com/byethan/komari/internal/config"
 	"gorm.io/gorm"
 )
 

@@ -16,8 +16,8 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/pkg/rpc"
-	"github.com/komari-monitor/komari/web/api"
+	"github.com/byethan/komari/pkg/rpc"
+	"github.com/byethan/komari/web/api"
 )
 
 const (

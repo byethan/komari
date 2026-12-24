@@ -5,10 +5,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/pkg/rpc"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/pkg/rpc"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )

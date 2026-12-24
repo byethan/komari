@@ -5,8 +5,8 @@ import (
 	"fmt"
 	moe "github.com/Calcium-Ion/moejs"
 	e "github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
-	logger "github.com/komari-monitor/komari/utils/log"
+	"github.com/byethan/komari/pkg/jsruntime/native"
+	logger "github.com/byethan/komari/utils/log"
 	"io"
 	"strings"
 )

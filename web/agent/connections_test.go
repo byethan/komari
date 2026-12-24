@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	v2 "github.com/komari-monitor/komari/protocol/v2"
-	"github.com/komari-monitor/komari/web/connection"
+	v2 "github.com/byethan/komari/protocol/v2"
+	"github.com/byethan/komari/web/connection"
 )
 
 func TestRecentReportRingWrapAroundAndOrdering(t *testing.T) {

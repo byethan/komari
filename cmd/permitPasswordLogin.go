@@ -3,8 +3,8 @@ package cmd
 import (
 	"os"
 
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/internal/config"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/internal/config"
 	"github.com/spf13/cobra"
 )
 

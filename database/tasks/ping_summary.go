@@ -5,8 +5,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/komari-monitor/komari/database/models"
-	"github.com/komari-monitor/komari/internal/sampling"
+	"github.com/byethan/komari/database/models"
+	"github.com/byethan/komari/internal/sampling"
 )
 
 // PingClientSummary is the per-client aggregate shared by ping RPC adapters.

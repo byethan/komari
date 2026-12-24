@@ -1,7 +1,7 @@
 package xhr
 
 import (
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 )
 import (
 	"fmt"

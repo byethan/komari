@@ -10,10 +10,10 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	appconfig "github.com/komari-monitor/komari/internal/config"
-	v2 "github.com/komari-monitor/komari/protocol/v2"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	appconfig "github.com/byethan/komari/internal/config"
+	v2 "github.com/byethan/komari/protocol/v2"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )

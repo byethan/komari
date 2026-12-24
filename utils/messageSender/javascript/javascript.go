@@ -10,9 +10,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/komari-monitor/komari/pkg/jsruntime"
-	"github.com/komari-monitor/komari/utils/messageSender"
-	"github.com/komari-monitor/komari/utils/messageSender/outboundhttp"
+	"github.com/byethan/komari/pkg/jsruntime"
+	"github.com/byethan/komari/utils/messageSender"
+	"github.com/byethan/komari/utils/messageSender/outboundhttp"
 )
 
 // DataDir confines notification scripts' filesystem and local module access.

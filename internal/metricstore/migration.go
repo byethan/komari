@@ -7,8 +7,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/komari-monitor/komari/internal/config"
-	logger "github.com/komari-monitor/komari/utils/log"
+	"github.com/byethan/komari/internal/config"
+	logger "github.com/byethan/komari/utils/log"
 )
 
 const storeMigrationBatchSize = 500

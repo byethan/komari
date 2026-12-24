@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/web/connection"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/web/connection"
 )
 
 type TerminalSession struct {

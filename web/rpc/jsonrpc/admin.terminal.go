@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/komari-monitor/komari/database/clients"
-	"github.com/komari-monitor/komari/pkg/rpc"
-	"github.com/komari-monitor/komari/web/api/terminal"
+	"github.com/byethan/komari/database/clients"
+	"github.com/byethan/komari/pkg/rpc"
+	"github.com/byethan/komari/web/api/terminal"
 )
 
 func init() {

@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/komari-monitor/komari/database/models"
-	v2 "github.com/komari-monitor/komari/protocol/v2"
+	"github.com/byethan/komari/database/models"
+	v2 "github.com/byethan/komari/protocol/v2"
 )
 
 func TestDefaultRollupPolicy(t *testing.T) {

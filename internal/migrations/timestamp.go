@@ -3,14 +3,14 @@ package migrations
 import (
 	"database/sql"
 	"fmt"
-	logger "github.com/komari-monitor/komari/utils/log"
+	logger "github.com/byethan/komari/utils/log"
 	"math"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
-	appconfig "github.com/komari-monitor/komari/internal/config"
+	appconfig "github.com/byethan/komari/internal/config"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )

@@ -10,7 +10,7 @@ import (
 	"time"
 
 	moe "github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/pkg/jsruntime/internal/bridge"
+	"github.com/byethan/komari/pkg/jsruntime/internal/bridge"
 )
 
 // Host is the host-facing service boundary of a Runtime. It deliberately

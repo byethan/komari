@@ -2,7 +2,7 @@ package fetch
 
 import (
 	"github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 )
 import (
 	"bytes"
@@ -10,8 +10,8 @@ import (
 	"errors"
 	"fmt"
 	"github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/pkg/jsruntime/httpbody"
-	"github.com/komari-monitor/komari/pkg/jsruntime/internal/bridge"
+	"github.com/byethan/komari/pkg/jsruntime/httpbody"
+	"github.com/byethan/komari/pkg/jsruntime/internal/bridge"
 	"io"
 	"mime"
 	"mime/multipart"

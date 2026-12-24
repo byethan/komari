@@ -14,7 +14,7 @@ import (
 
 	"github.com/Calcium-Ion/moejs"
 	"github.com/Calcium-Ion/moejs/engine"
-	n "github.com/komari-monitor/komari/pkg/jsruntime/native"
+	n "github.com/byethan/komari/pkg/jsruntime/native"
 )
 
 type ModuleLoader func(*moejs.Runtime, *engine.Object)

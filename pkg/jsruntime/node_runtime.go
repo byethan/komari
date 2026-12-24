@@ -5,11 +5,11 @@ import (
 	stdos "os"
 	"path/filepath"
 
-	"github.com/komari-monitor/komari/pkg/jsruntime/buffer"
-	"github.com/komari-monitor/komari/pkg/jsruntime/events"
-	osmodule "github.com/komari-monitor/komari/pkg/jsruntime/os"
-	"github.com/komari-monitor/komari/pkg/jsruntime/require"
-	streammodule "github.com/komari-monitor/komari/pkg/jsruntime/stream"
+	"github.com/byethan/komari/pkg/jsruntime/buffer"
+	"github.com/byethan/komari/pkg/jsruntime/events"
+	osmodule "github.com/byethan/komari/pkg/jsruntime/os"
+	"github.com/byethan/komari/pkg/jsruntime/require"
+	streammodule "github.com/byethan/komari/pkg/jsruntime/stream"
 )
 
 type nodeFileHandle struct {

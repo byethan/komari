@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/internal/ttlcache"
-	"github.com/komari-monitor/komari/utils"
-	"github.com/komari-monitor/komari/web/oauth/factory"
+	"github.com/byethan/komari/internal/ttlcache"
+	"github.com/byethan/komari/utils"
+	"github.com/byethan/komari/web/oauth/factory"
 )
 
 func (g *Generic) GetName() string {

@@ -56,15 +56,9 @@ BACKUP_DIR="$INSTALL_DIR/backup"
 DATA_BACKUP_DIR="$DATA_DIR/data/backup"
 DEFAULT_PORT="25774"
 LISTEN_PORT=""
-STANDARD_REPO="komari-monitor/komari"
-LITE_REPO="nuomiiiii/komari"
-REPO="$STANDARD_REPO"
-# 发行版本: standard（标准版）或 lite（Lite 轻量版）
-EDITION="standard"
-EDITION_NAME=""
-# 发布通道: stable（稳定版）或 snapshot（快照版）；Lite 仅支持 stable
-CHANNEL="stable"
-CHANNEL_NAME=""
+REPO="byethan/komari"
+EDITION_NAME="Komari"
+CHANNEL_NAME="stable"
 # 语言: en（English）或 zh（简体中文）
 LANGUAGE="zh"
 # 非交互输出只绘制一次横幅，交互终端则在每个步骤前刷新屏幕。
@@ -127,14 +121,6 @@ msg() {
             en_text='Uninstallation complete'
             zh_text='卸载完成'
             ;;
-        sponsor_line1)
-            en_text='KFCHost  Ultra-low-cost Japan VPS from $0.99/mo  Best value No.1'
-            zh_text='KFCHost 超低价日本 VPS $0.99/月 · 日本 VPS 性价比 No.1'
-            ;;
-        sponsor_line2)
-            en_text='Disk & IP included · 2TB bandwidth · Switchable China-optimized routes'
-            zh_text='含硬盘和 IP · 2TB 大流量 · 回国线路自由切'
-            ;;
         language_prompt)
             en_text='Select language / 请选择语言:'
             zh_text='Select language / 请选择语言:'
@@ -155,25 +141,13 @@ msg() {
             en_text='Choose an edition'
             zh_text='选择安装版本'
             ;;
-        edition_prompt)
-            en_text='Komari has multiple editions with different features and performance profiles. Choose the one that fits your controller.\n\nChoose the edition to install [default 1]:'
-            zh_text='Komari 目前提供多个版本，不同版本在功能和性能上有所差异，请根据主控配置选择。\n\n请选择安装的版本（默认 1）：'
-            ;;
         edition_standard)
             en_text='Standard edition'
             zh_text='标准版本'
             ;;
-        edition_lite)
-            en_text='Lite edition - optimized for low-resource controllers with a streamlined feature set (maintained by @nuomiiiii)'
-            zh_text='Lite 版本 - 改善低配置主控下的性能，精简复杂功能（由 @nuomiiiii 维护）'
-            ;;
         edition_name_standard)
             en_text='Komari Standard'
             zh_text='Komari 标准版'
-            ;;
-        edition_name_lite)
-            en_text='Komari Lite'
-            zh_text='Komari Lite 轻量版'
             ;;
         selected_edition)
             en_text='Selected edition: %s'
@@ -191,10 +165,6 @@ msg() {
             en_text='Stable release (recommended)'
             zh_text='正式版（推荐）'
             ;;
-        channel_snapshot)
-            en_text='Snapshot release (latest changes)'
-            zh_text='快照版（最新功能）'
-            ;;
         channel_name_stable)
             en_text='stable'
             zh_text='正式版'
@@ -210,10 +180,6 @@ msg() {
         progress_edition_standard)
             en_text='Standard edition'
             zh_text='标准版'
-            ;;
-        progress_edition_lite)
-            en_text='Lite edition'
-            zh_text='Lite 版本'
             ;;
         progress_download)
             en_text='Download Komari'
@@ -782,135 +748,16 @@ ASCII_ART
     if [ "$COLOR_ENABLED" -eq 1 ]; then
         printf '%b' "$NC"
     fi
-    show_sponsor
     show_progress
 }
 
-# 赞助商横幅：KFCHOST 字符矩阵中用颜色拼出大字，常驻显示在 ASCII 横幅下方。
-SPONSOR_URL='https://kfchost.com/center/routeflex?aff=AFF113234NWFB'
-show_sponsor() {
-    local word='KFCHOST' cols=59 rows=7 pad=2
-    # 7x7 点阵字模：# 为笔画。
-    local font_K=('##...##' '##..##.' '##.##..' '####...' '##.##..' '##..##.' '##...##')
-    local font_F=('#######' '##.....' '##.....' '######.' '##.....' '##.....' '##.....')
-    local font_C=('.######' '##.....' '##.....' '##.....' '##.....' '##.....' '.######')
-    local font_H=('##...##' '##...##' '##...##' '#######' '##...##' '##...##' '##...##')
-    local font_O=('.#####.' '##...##' '##...##' '##...##' '##...##' '##...##' '.#####.')
-    local font_S=('.######' '##.....' '##.....' '.#####.' '.....##' '.....##' '######.')
-    local font_T=('#######' '..###..' '..###..' '..###..' '..###..' '..###..' '..###..')
-    local bg='\033[0;32m' kfc='\033[1;93m' host='\033[1;97m'
-    local r c i ch letter glyph mask out='' row color
-    for ((r = 0; r < rows; r++)); do
-        # 拼出该行的掩码：K=1 F=1 C=1 H/O/S/T=2，其余为 0。
-        mask=$(printf '%*s' "$pad" '' | tr ' ' '0')
-        for ((i = 0; i < ${#word}; i++)); do
-            letter="${word:$i:1}"
-            eval "glyph=\"\${font_${letter}[$r]}\""
-            if [ "$i" -lt 3 ]; then
-                glyph="${glyph//#/1}"
-            else
-                glyph="${glyph//#/2}"
-            fi
-            mask+="${glyph//./0}0"
-        done
-        while [ ${#mask} -lt "$cols" ]; do mask+='0'; done
-        row=''
-        for ((c = 0; c < cols; c++)); do
-            ch="${word:$(( (r * cols + c) % ${#word} )):1}"
-            if [ "$COLOR_ENABLED" -eq 1 ]; then
-                case "${mask:$c:1}" in
-                    1) color="$kfc" ;;
-                    2) color="$host" ;;
-                    *) color="$bg" ;;
-                esac
-                row+="$color$ch"
-            else
-                row+="$ch"
-            fi
-        done
-        out+="$row"$'\n'
-    done
-    if [ "$COLOR_ENABLED" -eq 1 ]; then
-        printf '%b' "$out$NC"
-        printf '%b%s%b\n' '\033[1;94m' "$(msg sponsor_line1)" "$NC"
-        printf '%b%s%b\n' '\033[1;96m' "$(msg sponsor_line2)" "$NC"
-        printf '%b\033[4m%s%b\n' '\033[1;97m' "$SPONSOR_URL" "$NC"
-    else
-        printf '%s' "$out"
-        printf '%s\n%s\n%s\n' "$(msg sponsor_line1)" "$(msg sponsor_line2)" "$SPONSOR_URL"
-    fi
-}
-
-
-# 设置发行版本，结果写入全局变量 EDITION / REPO。
 select_edition() {
-    local choice
-    choice=$(ui_menu "$(msg edition_title)" "$(msg edition_prompt)" \
-        "1" "$(msg edition_standard)" \
-        "2" "$(msg edition_lite)")
-
-    case "$choice" in
-        lite|2)
-            EDITION="lite"
-            EDITION_NAME="$(msg edition_name_lite)"
-            REPO="$LITE_REPO"
-            ;;
-        standard|1|"")
-            EDITION="standard"
-            EDITION_NAME="$(msg edition_name_standard)"
-            REPO="$STANDARD_REPO"
-            ;;
-        *)
-            EDITION="standard"
-            EDITION_NAME="$(msg edition_name_standard)"
-            REPO="$STANDARD_REPO"
-            ;;
-    esac
-    if [ "$EDITION" = "lite" ]; then
-        progress_add "$(msg progress_edition_lite)"
-    else
-        progress_add "$(msg progress_edition_standard)"
-    fi
-    log_info "$(msg selected_edition "$EDITION_NAME")"
+    progress_add "$EDITION_NAME"
 }
 
-# 设置发布通道，结果写入全局变量 CHANNEL。
 select_channel() {
-    local choice
-
-    if [ "$EDITION" = "lite" ]; then
-        CHANNEL="stable"
-        CHANNEL_NAME="$(msg channel_name_stable)"
-        progress_add "$CHANNEL_NAME"
-        log_info "$(msg selected_channel "$CHANNEL_NAME")"
-        return 0
-    fi
-
-    choice=$(ui_menu "$(msg channel_title)" "$(msg channel_prompt)" \
-        "1" "$(msg channel_stable)" \
-        "2" "$(msg channel_snapshot)")
-
-    case "$choice" in
-        snapshot|2)
-            CHANNEL="snapshot"
-            CHANNEL_NAME="$(msg channel_name_snapshot)"
-            ;;
-        stable|1|"")
-            CHANNEL="stable"
-            CHANNEL_NAME="$(msg channel_name_stable)"
-            ;;
-        *)
-            CHANNEL="stable"
-            CHANNEL_NAME="$(msg channel_name_stable)"
-            ;;
-    esac
     progress_add "$CHANNEL_NAME"
-    log_info "$(msg selected_channel "$CHANNEL_NAME")"
 }
-
-# ==========================================================
-# 基础检查
-# ==========================================================
 
 # Check if running as root
 check_root() {
@@ -938,15 +785,6 @@ detect_arch() {
             ;;
         aarch64)
             echo "arm64"
-            ;;
-        i386|i686)
-            echo "386"
-            ;;
-        riscv64)
-            echo "riscv64"
-            ;;
-        loongarch64|loong64)
-            echo "loong64"
             ;;
         *)
             log_error "$(msg unsupported_arch "$arch")"
@@ -986,32 +824,10 @@ install_dependencies() {
     fi
 }
 
-# Get download URL based on channel
+# Binary releases and container images share the same stable tag.
 get_download_url() {
-    local arch=$1
-    local file_name="komari-linux-${arch}"
-
-    # Lite 仓库没有 snapshot 发布，始终使用正式版下载地址。
-    if [ "$EDITION" = "lite" ]; then
-        CHANNEL="stable"
-    fi
-
-    if [ "$CHANNEL" = "snapshot" ]; then
-        # 获取最新的 snapshot 预发布版本
-        log_info "$(msg fetch_snapshot)" >&2
-        local latest_snapshot=$(curl -s "https://api.github.com/repos/${REPO}/releases" | grep '"tag_name"' | grep 'Snapshot-' | head -1 | sed -e 's/.*"tag_name": *"//' -e 's/".*//')
-
-        if [ -z "$latest_snapshot" ]; then
-            log_error "$(msg snapshot_not_found)" >&2
-            return 1
-        fi
-
-        log_info "$(msg snapshot_found "$latest_snapshot")" >&2
-        echo "https://github.com/${REPO}/releases/download/${latest_snapshot}/${file_name}"
-    else
-        # 稳定版：使用 latest
-        echo "https://github.com/${REPO}/releases/latest/download/${file_name}"
-    fi
+    case "$1" in amd64|arm64) ;; *) return 1 ;; esac
+    echo "https://github.com/${REPO}/releases/latest/download/komari-linux-${1}"
 }
 
 # Format bytes with a compact, human-readable unit.
@@ -1120,7 +936,7 @@ print_download_progress() {
 }
 
 # Download silently with curl while the shell owns the visible progress line.
-download_file() {
+download_with_progress() {
     local url="$1"
     local target="$2"
     local label="$3"
@@ -1156,6 +972,22 @@ download_file() {
 # 业务操作
 # ==========================================================
 
+# Keep the previous executable intact until the staged file passes verification.
+download_file() (
+    set -eu
+    local url="$1" target="$2" label="$3" tmp expected actual
+    command -v sha256sum >/dev/null || exit 1
+    tmp=$(mktemp -d "${target}.stage.XXXXXXXX")
+    trap 'rm -f "$tmp/binary" "$tmp/SHA256SUMS"; rmdir "$tmp"' EXIT
+    curl --proto '=https' --proto-redir '=https' -fsSL "${url%/*}/SHA256SUMS" -o "$tmp/SHA256SUMS" || exit 1
+    expected=$(awk -v file="${url##*/}" '$2==file {print $1}' "$tmp/SHA256SUMS")
+    [[ "$expected" =~ ^[a-f0-9]{64}$ ]] || exit 1
+    download_with_progress "$url" "$tmp/binary" "$label" || exit 1
+    actual=$(sha256sum "$tmp/binary" | cut -d' ' -f1)
+    [[ "$actual" == "$expected" ]] || exit 1
+    chmod 755 "$tmp/binary" && mv -f "$tmp/binary" "$target"
+)
+
 # Binary installation
 install_binary() {
     progress_reset
@@ -1189,7 +1021,8 @@ install_binary() {
 
     install_dependencies
 
-    local arch=$(detect_arch)
+    local arch download_url
+    arch=$(detect_arch) || return 1
     log_info "$(msg detected_arch "$arch")"
 
     log_step "$(msg create_install_dir "$INSTALL_DIR")"
@@ -1198,8 +1031,7 @@ install_binary() {
     log_step "$(msg create_data_dir "$DATA_DIR")"
     mkdir -p "$DATA_DIR"
 
-    local download_url=$(get_download_url "$arch")
-    if [ $? -ne 0 ]; then
+    if ! download_url=$(get_download_url "$arch"); then
         ui_msgbox "$(msg title_error)" "$(msg download_url_failed)"
         return 1
     fi
@@ -1322,12 +1154,6 @@ upgrade_komari() {
     select_edition
     select_channel
 
-    log_step "$(msg stopping_service)"
-    systemctl stop ${SERVICE_NAME}.service
-
-    log_step "$(msg clearing_backups)"
-    rm -f -- "${BINARY_PATH}.backup."*
-
     local backup_path="${BINARY_PATH}.backup.$(date +%Y%m%d_%H%M%S)"
     progress_add "$(msg progress_backup)"
     log_step "$(msg backing_up)"
@@ -1338,8 +1164,9 @@ upgrade_komari() {
         return 1
     fi
 
-    local arch=$(detect_arch)
-    local download_url=$(get_download_url "$arch")
+    local arch download_url
+    arch=$(detect_arch) || return 1
+    download_url=$(get_download_url "$arch")
     if [ $? -ne 0 ]; then
         log_error "$(msg download_url_failed_log)"
         mv "$backup_path" "$BINARY_PATH"
@@ -1362,7 +1189,7 @@ upgrade_komari() {
 
     progress_add "$(msg progress_restart)"
     log_step "$(msg restart_start)"
-    systemctl start ${SERVICE_NAME}.service
+    systemctl restart ${SERVICE_NAME}.service
 
     if systemctl is-active --quiet ${SERVICE_NAME}.service; then
         progress_add "$(msg progress_complete)"

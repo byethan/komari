@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/komari-monitor/komari/pkg/rpc"
+	"github.com/byethan/komari/pkg/rpc"
 )
 
 func TestAllAdminRPCMethodsHaveExplicitScope(t *testing.T) {

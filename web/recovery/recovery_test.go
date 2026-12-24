@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/web/api"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/web/api"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )

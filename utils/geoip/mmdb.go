@@ -10,8 +10,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/komari-monitor/komari/database/auditlog"
-	logger "github.com/komari-monitor/komari/utils/log"
+	"github.com/byethan/komari/database/auditlog"
+	logger "github.com/byethan/komari/utils/log"
 	"github.com/oschwald/maxminddb-golang"
 )
 

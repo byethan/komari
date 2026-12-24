@@ -13,18 +13,16 @@ import (
 	"sync"
 	"time"
 
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/internal/plugin"
+	"github.com/byethan/komari/web/api"
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/internal/plugin"
-	"github.com/komari-monitor/komari/web/api"
 )
 
 // Plugin market mirrors the theme market: admin-managed catalog sources that
 // publish ZIP packages containing komari-plugin.json. The generic URL
 // download/validation helpers are shared with the theme market.
-
-const defaultPluginMarketURL = "https://raw.githubusercontent.com/komari-monitor/plugin-market/main/v1.json"
 
 type PluginMarketSource struct {
 	ID      string `json:"id"`
@@ -72,17 +70,9 @@ var pluginMarketCache = struct {
 	items map[string]cachedPluginMarketCatalog
 }{items: make(map[string]cachedPluginMarketCatalog)}
 
-func defaultPluginMarketSources() []PluginMarketSource {
-	return []PluginMarketSource{{
-		ID:      "official",
-		Name:    "Komari Official",
-		URL:     defaultPluginMarketURL,
-		Enabled: true,
-	}}
-}
-
+// Catalogs are opt-in. A saved source remains entirely under the operator's control.
 func getPluginMarketSources() ([]PluginMarketSource, error) {
-	return config.GetAs[[]PluginMarketSource](config.PluginMarketSourcesKey, defaultPluginMarketSources())
+	return config.GetAs[[]PluginMarketSource](config.PluginMarketSourcesKey, []PluginMarketSource{})
 }
 
 func savePluginMarketSources(sources []PluginMarketSource) error {

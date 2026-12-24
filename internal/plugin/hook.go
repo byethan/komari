@@ -16,9 +16,9 @@ import (
 
 	"github.com/Calcium-Ion/moejs"
 	"github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/pkg/jsruntime"
-	"github.com/komari-monitor/komari/pkg/jsruntime/httpbody"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime"
+	"github.com/byethan/komari/pkg/jsruntime/httpbody"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 )
 
 // hookKind identifies the HTTP hook phase.

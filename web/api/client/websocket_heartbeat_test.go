@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/komari-monitor/komari/web/connection"
+	"github.com/byethan/komari/web/connection"
 )
 
 func newHeartbeatTestServer(

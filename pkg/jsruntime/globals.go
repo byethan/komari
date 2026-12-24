@@ -3,10 +3,10 @@ package jsruntime
 import (
 	_ "embed"
 	"fmt"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 
-	nodeurl "github.com/komari-monitor/komari/pkg/jsruntime/url"
-	"github.com/komari-monitor/komari/pkg/jsruntime/xhr"
+	nodeurl "github.com/byethan/komari/pkg/jsruntime/url"
+	"github.com/byethan/komari/pkg/jsruntime/xhr"
 )
 
 // JavaScript compatibility: injects bounded timer APIs, console, URL APIs,

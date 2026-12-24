@@ -6,11 +6,11 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/komari-monitor/komari/database/accounts"
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/utils"
-	"github.com/komari-monitor/komari/web/api"
+	"github.com/byethan/komari/database/accounts"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/utils"
+	"github.com/byethan/komari/web/api"
 
 	"github.com/gin-gonic/gin"
 )

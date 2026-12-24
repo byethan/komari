@@ -12,9 +12,9 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/database/clients"
-	"github.com/komari-monitor/komari/utils"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/database/clients"
+	"github.com/byethan/komari/utils"
 )
 
 const (

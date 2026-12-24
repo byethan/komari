@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"testing"
 
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/internal/metricstore"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/internal/metricstore"
 )
 
 func TestAdminGetLastRunVersion(t *testing.T) {

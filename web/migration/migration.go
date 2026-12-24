@@ -13,13 +13,13 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/dbcore"
-	appconfig "github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/internal/metricstore"
-	"github.com/komari-monitor/komari/internal/migrations"
-	"github.com/komari-monitor/komari/web/api"
-	publicapi "github.com/komari-monitor/komari/web/api/public"
-	jsonrpc "github.com/komari-monitor/komari/web/rpc/jsonrpc"
+	"github.com/byethan/komari/database/dbcore"
+	appconfig "github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/internal/metricstore"
+	"github.com/byethan/komari/internal/migrations"
+	"github.com/byethan/komari/web/api"
+	publicapi "github.com/byethan/komari/web/api/public"
+	jsonrpc "github.com/byethan/komari/web/rpc/jsonrpc"
 	"gorm.io/gorm"
 )
 

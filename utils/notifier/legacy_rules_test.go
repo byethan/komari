@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/komari-monitor/komari/database/models"
+	"github.com/byethan/komari/database/models"
 	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 )

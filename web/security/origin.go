@@ -6,7 +6,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/komari-monitor/komari/database/accounts"
+	"github.com/byethan/komari/database/accounts"
 )
 
 func SplitAllowlist(raw string) []string {

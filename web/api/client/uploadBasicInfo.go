@@ -3,9 +3,9 @@ package client
 import (
 	"net"
 
-	"github.com/komari-monitor/komari/database/clients"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/utils/geoip"
+	"github.com/byethan/komari/database/clients"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/utils/geoip"
 )
 
 func getClientIPType(ip net.IP) int {

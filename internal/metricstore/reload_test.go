@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/komari-monitor/komari/internal/config"
+	"github.com/byethan/komari/internal/config"
 )
 
 func TestReloadRetentionPolicyUpdatesStoreInPlace(t *testing.T) {

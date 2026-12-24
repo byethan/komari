@@ -10,10 +10,10 @@ import (
 	"time"
 
 	moe "github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/pkg/jsruntime/buffer"
-	"github.com/komari-monitor/komari/pkg/jsruntime/internal/bridge"
-	"github.com/komari-monitor/komari/pkg/jsruntime/loop"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/buffer"
+	"github.com/byethan/komari/pkg/jsruntime/internal/bridge"
+	"github.com/byethan/komari/pkg/jsruntime/loop"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 )
 
 func runNativeCryptoRegression(t *testing.T, script string) {

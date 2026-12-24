@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/komari-monitor/komari/database/auditlog"
-	"github.com/komari-monitor/komari/pkg/rpc"
-	agent_runtime "github.com/komari-monitor/komari/web/agent"
+	"github.com/byethan/komari/database/auditlog"
+	"github.com/byethan/komari/pkg/rpc"
+	agent_runtime "github.com/byethan/komari/web/agent"
 )
 
 func init() {

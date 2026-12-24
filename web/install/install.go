@@ -14,14 +14,14 @@ import (
 	"unicode/utf8"
 
 	"github.com/gin-gonic/gin"
-	"github.com/komari-monitor/komari/database/accounts"
-	"github.com/komari-monitor/komari/database/models"
-	appconfig "github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/internal/metricstore"
-	logger "github.com/komari-monitor/komari/utils/log"
-	"github.com/komari-monitor/komari/web/api"
-	"github.com/komari-monitor/komari/web/backup"
-	"github.com/komari-monitor/komari/web/upload"
+	"github.com/byethan/komari/database/accounts"
+	"github.com/byethan/komari/database/models"
+	appconfig "github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/internal/metricstore"
+	logger "github.com/byethan/komari/utils/log"
+	"github.com/byethan/komari/web/api"
+	"github.com/byethan/komari/web/backup"
+	"github.com/byethan/komari/web/upload"
 	"gorm.io/gorm"
 )
 

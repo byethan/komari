@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/Calcium-Ion/moejs"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 )
 
 func TestNativeFormDataAndBody(t *testing.T) {

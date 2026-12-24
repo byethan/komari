@@ -3,8 +3,8 @@ package os
 import (
 	"github.com/Calcium-Ion/moejs"
 	"github.com/Calcium-Ion/moejs/engine"
-	"github.com/komari-monitor/komari/pkg/jsruntime/internal/metrics"
-	"github.com/komari-monitor/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/internal/metrics"
+	"github.com/byethan/komari/pkg/jsruntime/native"
 	"net"
 	"os"
 	"os/user"

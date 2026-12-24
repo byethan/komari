@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/komari-monitor/komari/database/models"
+	"github.com/byethan/komari/database/models"
 )
 
 func TestPingAveragesExcludeLoss(t *testing.T) {

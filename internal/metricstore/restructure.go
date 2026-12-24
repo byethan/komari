@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/komari-monitor/komari/internal/config"
+	"github.com/byethan/komari/internal/config"
 )
 
 type RestructureProgress struct {

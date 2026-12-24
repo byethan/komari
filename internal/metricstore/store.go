@@ -14,9 +14,9 @@ import (
 
 	_ "github.com/go-sql-driver/mysql"
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/internal/sqlitetune"
-	logger "github.com/komari-monitor/komari/utils/log"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/internal/sqlitetune"
+	logger "github.com/byethan/komari/utils/log"
 	"golang.org/x/sync/semaphore"
 )
 

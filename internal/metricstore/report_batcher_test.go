@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"testing"
 
-	v2 "github.com/komari-monitor/komari/protocol/v2"
+	v2 "github.com/byethan/komari/protocol/v2"
 )
 
 func TestAppendBoundedPendingDropsOldestAndBoundsCapacity(t *testing.T) {

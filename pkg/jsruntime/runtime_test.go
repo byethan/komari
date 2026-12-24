@@ -13,8 +13,8 @@ import (
 
 	moe "github.com/Calcium-Ion/moejs"
  e "github.com/Calcium-Ion/moejs/engine"
- "github.com/komari-monitor/komari/pkg/jsruntime/native"
-	"github.com/komari-monitor/komari/pkg/jsruntime/require"
+ "github.com/byethan/komari/pkg/jsruntime/native"
+	"github.com/byethan/komari/pkg/jsruntime/require"
 )
 
 func TestNewReturnsRuntimeWithInjectedGlobals(t *testing.T) {

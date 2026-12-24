@@ -9,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/komari-monitor/komari/database/dbcore"
-	"github.com/komari-monitor/komari/database/models"
-	messageevent "github.com/komari-monitor/komari/database/models/messageEvent"
-	"github.com/komari-monitor/komari/internal/config"
-	"github.com/komari-monitor/komari/utils"
-	"github.com/komari-monitor/komari/utils/geoip"
-	"github.com/komari-monitor/komari/utils/messageSender"
+	"github.com/byethan/komari/database/dbcore"
+	"github.com/byethan/komari/database/models"
+	messageevent "github.com/byethan/komari/database/models/messageEvent"
+	"github.com/byethan/komari/internal/config"
+	"github.com/byethan/komari/utils"
+	"github.com/byethan/komari/utils/geoip"
+	"github.com/byethan/komari/utils/messageSender"
 	"gorm.io/gorm"
 )
 
